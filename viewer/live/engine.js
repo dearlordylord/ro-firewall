@@ -27,7 +27,7 @@ export class Hunt{
       else if(w==='v')this.views.push(a[1]);
       else{this.view=a[1];this.state=a.slice(2);this.now=a[0]+50;if(w==='choose')await this.choose(a[0],r)}}
     const s=read(this.state);
-    if(!s.h.hp||s.ms.every(m=>!m.hp)||this.now>90000||(this.calm>=12&&!s.ms.some(m=>m.hp&&m.awake)))this.over=true}
+    if(!s.h.hp||s.ms.every(m=>!m.hp)||this.now>90000||(this.calm>=4&&!s.ms.some(m=>m.hp&&m.awake)))this.over=true}
   async choose(now,r){
     const t0=performance.now(),seed=(mix((this.seed+now*7)>>>0)+5)>>>0,state=this.state.join(' ');
     // While the mage stands and nothing new has happened, the best moves of the last full look are enough for a second.

@@ -81,7 +81,7 @@ const draw=()=>{const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(
  items.sort((a,b)=>b[0]-a[0]).forEach(q=>q[1]());
  const dead=s.ms.filter(m=>m.hp<=0).length,awake=s.ms.some(m=>m.hp>0&&m.awake),done=f.over&&t>=f.frames.at(-1).t;
  $('score').textContent=editing?'':`Убито ${dead} из ${s.ms.length} · здоровье ${s.h.hp} · SP ${s.h.sp} · FW ${(800-s.h.sp)/40}`;
- $('now').textContent=editing?'Нажми на пол, чтобы поставить моба, на моба, чтобы убрать.':s.h.hp<=0?'Маг погиб.':dead===s.ms.length?'Все убиты.':done?(awake?'Время вышло.':'Агент решил больше никого не трогать.'):starved()?'Агент думает…':s.h.cast<NEVER?'Кастует FW.':s.h.len?'Идёт на новое место.':awake?(live.length?'Моб бьётся об FW, маг ждёт.':'Мобы идут, маг готовится.'):'Мобы ещё не заметили мага.';
+ $('now').textContent=editing?'Нажми на пол, чтобы поставить моба, на моба, чтобы убрать.':s.h.hp<=0?'Маг погиб.':dead===s.ms.length?'Все убиты.':done?(awake?'Время вышло.':(dead?'Агент решил больше никого не трогать.':'Агент решил не связываться. Нажми «Новая ситуация».')):starved()?'Агент думает…':s.h.cast<NEVER?'Кастует FW.':s.h.len?'Идёт на новое место.':awake?(live.length?'Моб бьётся об FW, маг ждёт.':'Мобы идут, маг готовится.'):'Мобы ещё не заметили мага.';
 };
 const edge=()=>f.over?f.frames.at(-1).t:Math.max(0,f.frames.at(-1).t-700),starved=()=>!f.over&&t>=edge()&&!editing;
 const tick=n=>{if(f&&going&&!editing){t=Math.min(edge(),t+Math.min(60,n-last)*$('speed').value)}last=n;draw();if(f&&!editing){$('think').hidden=f.over;const lead=Math.max(0,(f.frames.at(-1).t-t)/1000);$('think').textContent=`Агент на ${pool.length} потоках, просчитано вперёд ${lead.toFixed(1).replace('.',',')} с`}else $('think').hidden=true;requestAnimationFrame(tick)};
