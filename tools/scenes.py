@@ -45,12 +45,22 @@ def maps():
     return out
 
 
+def modes():
+    text = (root / "doc/mob_db_mode_list.txt").read_text()
+    return {int(a): int(m, 16) for a, m in re.findall(r"^(\d\d): (0x[0-9A-Fa-f]+)", text, re.M)}
+
+
+def walks(i):
+    """Rooted mobs such as Hydras are left out: the simulation has no place for them yet."""
+    return MODES.get(int(field(db[i], "Ai", 6)), 1) & 1
+
+
 def spawns(name):
     out = {}
     for f in (root / "npc/pre-re/mobs").rglob("*.txt"):
         for m in re.finditer(rf"^{name},\d+,\d+\S*\tmonster\t[^\t]+\t(\d+),(\d+)", f.read_text(errors="replace"), re.M):
             out[int(m[1])] = out.get(int(m[1]), 0) + int(m[2])
-    return out
+    return {i: n for i, n in out.items() if walks(i)}
 
 
 def flood(free, start):
@@ -64,7 +74,7 @@ def flood(free, start):
     return seen
 
 
-db, fire, cache = mobs(), fire_table(), maps()
+db, fire, cache, MODES = mobs(), fire_table(), maps(), modes()
 
 
 def breed(i):

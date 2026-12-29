@@ -125,10 +125,19 @@ def along(f: W.Found, here: U32) -> Planned:
       go = A.pick((len >= 3 : U32), c3, A.pick(U32.is_eq(len, 2), c2, c1))
       Planned{a, Plan{A.pick((len > 0 : U32), 0, H.none()), go, H.none(), 0, H.none(), 0}}
 
+# The way to a far cell. Beyond twenty steps only the first twenty are right, and three are enough here.
+def far_way(r: Array<U32> & Bool, +from: U32, +goal: U32) -> W.Found:
+  match r:
+    case Tuple{a, False{}}:
+      W.Found{a, W.Path{0, 0, 0}}
+    case Tuple{a, True{}}:
+      W.back(100n, U32.is_eq(from, goal), a[goal], goal, from, W.Path{0, 0, 0})
+
 def approach(a: Array<U32>, +here: U32, m: Near) -> Planned:
   match m:
     case Near{_, x, y, _, _, _}:
-      along(W.route(a, H.cx(here), H.cy(here), x, y), here)
+      +goal = W.at(x, y)
+      along(far_way(A.find(a, here, goal), here, goal), here)
 
 def eta_of(m: Near) -> U32:
   match m:
@@ -488,11 +497,19 @@ type Post is Data:
 type Table is Type:
   Table{l: H.Live, next: U32, posts: List<&2, Post>}
 
+# With nobody about, waiting is thought over once a second.
+def pause(s: H.World, m: H.Mail, wait: U32) -> U32:
+  match s m:
+    case H.World{_, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _}, _, _, +ms} H.Mail{a1, _, a2, _, _, _}:
+      calm = U32.is_eq(eta_of(nearest(ms, 0, x, y)), H.none()) && U32.is_eq(eta_of(nearest(ms, 1, x, y)), H.none())
+      still = U32.is_eq(a1, H.none()) && U32.is_eq(a2, H.none())
+      A.pick(calm && still, 1000, U32.max(wait, 100))
+
 def sent(r: Planned, +s: H.World, +now: U32, i: U32, wait: U32, +net: G.Net, +seed: U32, posts: List<&2, Post>) -> Table:
   match r:
     case Planned{a, p}:
       +mail = ship(p, now, G.delay(net, G.mix((seed + 1 : U32))), G.delay(net, G.mix((seed + 2 : U32))), G.delay(net, G.mix((seed + 3 : U32))))
-      Table{H.Live{a, post(s, mail)}, (now + U32.max(wait, 100) : U32), Post{now, H.time_of(s), i, mail} <> posts}
+      Table{H.Live{a, post(s, mail)}, (now + pause(s, mail, wait) : U32), Post{now, H.time_of(s), i, mail} <> posts}
 
 def carry(m: Next, a: Array<U32>, +s: H.World, now: U32, i: U32, +net: G.Net, seed: U32, posts: List<&2, Post>) -> Table:
   match m:
@@ -501,11 +518,15 @@ def carry(m: Next, a: Array<U32>, +s: H.World, now: U32, i: U32, +net: G.Net, se
     case Next{False{}, from, p}:
       sent(Planned{a, p}, s, now, i, from, net, seed, posts)
 
+# The connection the search plans for.
+def believed(net: G.Net) -> G.Net:
+  net
+
 # who 0: the search, 1: the rule alone.
 def choice(who: U32, rows: List<&2, U32>, s: H.World, now: U32, net: G.Net, seed: U32) -> Cand:
   match who:
     case 0:
-      search(rows, s, now, net, seed)
+      search(rows, s, now, believed(net), seed)
     case _:
       Cand{996, 0}
 

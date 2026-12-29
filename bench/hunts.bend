@@ -4,7 +4,7 @@ import ../src/agent.bend as G
 import ../src/scenes.bend as S
 import ../src/pilot.bend as P
 
-# usage: hunts FIRST_SCENE COUNT SECONDS WHO   (WHO 0: the search, 1: the rule alone)
+# usage: hunts FIRST_SCENE COUNT SECONDS WHO SEED   (WHO 0: the search, 1: the rule alone)
 def net() -> G.Net:
   G.Net{60, 80, 5, 300}
 
@@ -40,14 +40,14 @@ def play(s: S.Scene, steps: Nat, who: U32, seed: U32) -> String:
     case S.Scene{rows, hero, ms}:
       result(P.start(steps, rows, hero, ms, who, net(), seed))
 
-def go(n: Nat, +i: U32, +steps: Nat, +who: U32) -> IO(Unit):
+def go(n: Nat, +i: U32, +steps: Nat, +who: U32, +seed: U32) -> IO(Unit):
   match n:
     case 0n:
       IO.pure(Unit, Unit{})
     case 1n+p:
       do IO<Unit>:
-        IO.print("scene " ++ U32.show(i) ++ " who " ++ U32.show(who) ++ play(S.scene(i), steps, who, (i + 41 : U32)))
-        go(p, (i + 1 : U32), steps, who)
+        IO.print("scene " ++ U32.show(i) ++ " who " ++ U32.show(who) ++ play(S.scene(i), steps, who, (i * 1000 + seed : U32)))
+        go(p, (i + 1 : U32), steps, who, seed)
 
 def number(x: Maybe<&2, U32>) -> U32:
   match x:
@@ -61,10 +61,10 @@ def read(x: String) -> U32:
 
 def told(args: List<String>) -> IO(Unit):
   match args:
-    case Con{_, Con{a, Con{b, Con{c, Con{d, _}}}}}:
-      go(U32.to_nat(read(b)), read(a), U32.to_nat((read(c) * 20 : U32)), read(d))
+    case Con{_, Con{a, Con{b, Con{c, Con{d, Con{e, _}}}}}}:
+      go(U32.to_nat(read(b)), read(a), U32.to_nat((read(c) * 20 : U32)), read(d), read(e))
     case _:
-      IO.print("usage: hunts FIRST COUNT SECONDS WHO")
+      IO.print("usage: hunts FIRST COUNT SECONDS WHO SEED")
 
 def main() -> IO(Unit):
   do IO<Unit>:
