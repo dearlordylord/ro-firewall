@@ -1,0 +1,99 @@
+namespace fwb.lag
+
+/// Rounds of one step (150 ms). The mage at (0,0) casts on (1,0): column x=1, rows -1..1. Once the
+/// wall stands, the mage walks `retreat` cells south. Each round the mage's next action either
+/// lands or is lost to lag, in any order, `lag` times in total. The mob always steps.
+@derive(Copy, Eq, Hash)
+pub struct S { mx: i64, my: i64, gx: i64, gy: i64, fresh: bool, py: i64, cast: i64, lag: i64, mask: i64, over: bool }
+
+@derive(Copy, Eq, Hash)
+pub enum Act { Lands, Lags }
+
+@derive(Copy)
+pub struct Kite { dist: i64, lag: i64, cast: i64, retreat: i64 }
+
+fn goal_x(mx: i64) -> i64 { fwb.sign(mx) }
+fn goal_y(my: i64, py: i64) -> i64 { py + fwb.sign(my - py) }
+fn cheb(ax: i64, ay: i64, bx: i64, by: i64) -> i64 { std.num.max(fwb.abs(ax - bx), fwb.abs(ay - by)) }
+
+impl verify.Model<S, Act> for Kite {
+    fn init(m: Self, mut out: Vec<S>) {
+        // dx up to dist-1 keeps the mob in the octant where it turns into the column early enough
+        for dx in 1..m.dist {
+            if m.dist - dx + 1 >= 1 {
+                out.push(S { mx: dx, my: m.dist, gx: 1, gy: 1, fresh: true, py: 0, cast: m.cast, lag: m.lag, mask: 0, over: false })
+            }
+        }
+    }
+    fn actions(_m: Self, s: S, mut out: Vec<Act>) {
+        if s.over { return }
+        out.push(.Lands)
+        if s.lag > 0 { out.push(.Lags) }
+    }
+    fn step(m: Self, s: S, a: Act) -> Option<S> {
+        let n = s
+        match a {
+            .Lands => if n.cast > 0 { n.cast -= 1 } else if n.py > -m.retreat { n.py -= 1 },
+            .Lags => n.lag -= 1,
+        }
+        if cheb(n.mx, n.my, n.gx, n.gy) <= 1 && !n.fresh {
+            n.gx = goal_x(n.mx)
+            n.gy = goal_y(n.my, n.py)
+        }
+        n.mx += fwb.sign(n.gx - n.mx)
+        n.my += fwb.sign(n.gy - n.my)
+        n.fresh = false
+        if n.cast == 0 && n.mx == 1 && n.my >= -1 && n.my <= 1 {
+            n.mask = n.mask | (match n.my { -1 => 1, 0 => 2, _ => 4 })
+        }
+        if cheb(n.mx, n.my, 0, n.py) <= 1 { n.over = true }
+        .Some(n)
+    }
+    fn check(_m: Self, s: S, mut broken: Vec<verify.FailureId>) {
+        if s.over && s.mask != 7 { broken.push(verify.FailureId.invariant("contact_before_all_cells", .Custom("reached"))) }
+    }
+}
+
+impl verify.Named<Act> for Kite {
+    fn action_name(_m: Self, a: Act) -> str { match a { .Lands => "lands", .Lags => "LAG" } }
+}
+
+test "how much lag the placement survives" {
+    for retreat in 2..5i64 {
+        for dist in 6..15i64 {
+            let best: i64 = -1
+            let states: u64 = 0
+            for lag in 0..8i64 {
+                let sp = verify.spec<Kite, S, Act>(Kite { dist, lag, cast: 5, retreat })
+                match sp.try_explore(.{ name: "kite" }).verdict {
+                    .Proved { stats } => {
+                        best = lag
+                        match stats { .Graph { states: k, .. } => states = k, _ => {} }
+                    }
+                    _ => break,
+                }
+            }
+            let _ = dbg("retreat $retreat dist $dist max_lag_rounds $best states $states")
+        }
+    }
+}
+
+test "trace of the shortest failure" {
+    let sp = verify.spec<Kite, S, Act>(Kite { dist: 10, lag: 7, cast: 5, retreat: 3 })
+    let r = sp.try_explore(.{ name: "kite" })
+    let _ = dbg(sp_text(r.verdict))
+}
+
+fn sp_text(p: verify.Proof<Act>) -> str {
+    match p {
+        .Violated { detail, witness, .. } => match witness {
+            .Trace { steps, root } => {
+                let t: str = "root ${root ?? 99}: "
+                for a in steps { t.push(if a is .Lands { "ok " } else { "LAG " }) }
+                "$t $detail"
+            }
+            _ => "other",
+        },
+        _ => "not violated",
+    }
+}
