@@ -18,3 +18,7 @@ Compare the core with the reference; the sums must match:
 Compare the search with the rule at three latencies:
 
     bend bench/agent_bench.bend -o /tmp/agent && /tmp/agent
+
+## License
+
+GPL-3.0-only. The game rules are reconstructed from the [rAthena](https://github.com/rathena/rathena) source, which is GPL-3.0.
