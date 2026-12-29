@@ -14,16 +14,21 @@ h1{font-size:17px}
 b{font-weight:700}
 .win{color:#6fe08a}.pass{color:#ffd35c}.loss{color:#ff7b7b}
 #stage{position:relative}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+button{font:inherit;background:none;border:0;padding:4px 0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:4px}
+:focus-visible{outline:2px solid #ffd35c}
+#said{color:#b9ccd0}
 </style></head><body>
-<header><h1>Маги против стингов</h1><span id="count">Готовлю агентов…</span><span class="win">Победы <b id="win">0</b></span><span class="pass">Не связались <b id="pass">0</b></span><span class="loss">Погибли <b id="loss">0</b></span></header>
+<header><h1>Маги против стингов</h1><span id="count">Готовлю агентов…</span><button class="win">Победы <b id="win">0</b></button><button class="pass">Не связались <b id="pass">0</b></button><button class="loss">Погибли <b id="loss">0</b></button><span id="said" role="status">Нажми на бой, чтобы скопировать его код</span></header>
 <div id="stage"><canvas id="c"></canvas></div>
 <script type="module">
 import{Hunt,read,LIGHT,NEVER}from'./engine.js';
-import{place,numbers}from'./scene.js';
-const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),STING=1207,NET=[60,80,5,300],BLINK=1500;
+import{fight,code,parse,NET,BUILD_FILES}from'./scene.js';
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),BLINK=1500;
 const COLOR={win:'111,224,138',pass:'255,211,92',loss:'255,70,70'};
-const boards=[],pool=[],queue=[],prizes=new Map(),total={win:0,pass:0,loss:0};
+const boards=[],pool=[],queue=[],prizes=new Map(),total={win:0,pass:0,loss:0},ended={win:[],pass:[],loss:[]};
+// #abcd-01234567 in the address shows that one fight, over and over.
+let only=parse(location.hash),build='0000';
 // The fight that is closest to running dry is thought about first.
 const pump=()=>{for(const w of pool)if(!w.job&&queue.length){let k=0;for(let i=1;i<queue.length;i++)if(queue[i].lead()<queue[k].lead())k=i;w.job=queue.splice(k,1)[0];w.postMessage(w.job.q)}};
 const asker=lead=>q=>new Promise(r=>{queue.push({q,r,lead});pump()});
@@ -32,19 +37,19 @@ class Board{
   constructor(){this.hunt=null;this.next=null;this.t=0;this.done=0;this.starved=0;this.closed=false;this.warm=false;this.think()}
   // How far this fight is thought out ahead of the picture. A new board waits its turn behind the running ones.
   lead(h){const l=h.frames.at(-1).t;return h===this.hunt?l-this.t+(this.warm?0:2500):1e6+l}
-  async make(){const s=place('gl_sew03',0,STING);let h=null;const ask=asker(()=>h?this.lead(h):this.hunt?1e6:2500);
-    h=new Hunt(await numbers(s,NET,ask,prizes),NET,Math.floor(Math.random()*1e9),ask,LIGHT);h.floor=null;return h}
+  async make(){const seed=only?only.seed:Math.floor(Math.random()*4294967296);let h=null;const ask=asker(()=>h?this.lead(h):this.hunt?1e6:2500);
+    h=new Hunt(await fight(seed,ask,prizes),NET,seed,ask,LIGHT);h.code=code(build,seed);return h}
   // Think ahead in this fight, and when it is thought through, in the next one.
   async think(){while(!this.closed){
     if(!this.hunt){this.hunt=await this.make();this.t=0;continue}
     const h=!this.hunt.over?this.hunt:this.next??(this.next=await this.make());
     if(h.over||this.lead(h)>(h===this.hunt?9000:1e6+4000))await new Promise(r=>setTimeout(r,60));else await h.step()}}
   result(){const e=read(this.hunt.state);return!e.h.hp?'loss':e.ms.every(m=>!m.hp)?'win':'pass'}
-  play(dt){const h=this.hunt;if(!h)return;
+  play(dt){const h=this.hunt;if(!h||this.held)return;
     if(this.done){this.done+=dt;if(this.done>BLINK&&this.next){this.hunt=this.next;this.next=null;this.t=0;this.done=0}return}
     const last=h.frames.at(-1).t,edge=h.over?last:last-700;
     if(!this.warm){if(h.over||last>3000)this.warm=true;else return}
-    if(this.t+dt<=edge)this.t+=dt;else{this.t=Math.max(this.t,edge);if(h.over){this.done=1;const r=this.end=this.result();total[r]++;$(r).textContent=total[r]}else this.starved+=dt}}
+    if(this.t+dt<=edge)this.t+=dt;else{this.t=Math.max(this.t,edge);if(h.over){this.done=1;const r=this.end=this.result();total[r]++;ended[r].push(h.code);if(ended[r].length>200)ended[r].shift();$(r).textContent=total[r]}else this.starved+=dt}}
 }
 
 // --- drawing ---
@@ -78,7 +83,13 @@ const paint=(b,x0,y0,W,H,dpr)=>{g.save();g.beginPath();g.rect(x0,y0,W,H);g.clip(
     s.ms.forEach((m,j)=>items.push(m.hp>0?[ms[j][1],()=>{sting(X(ms[j][0]),Y(ms[j][1]),z,ms[j][2],m.awake);bar(X(ms[j][0]),Y(ms[j][1])-z*.95,z*1.1,m.hp/m.max,'#ff5b5b')}]:[99,()=>{g.fillStyle='rgba(20,14,10,.6)';g.beginPath();g.ellipse(X(m.x),Y(m.y),z*.45,z*.2,0,0,7);g.fill()}]));
     items.sort((a,q)=>q[0]-a[0]).forEach(q=>q[1]());
     if(b.done){const p=Math.min(1,b.done/BLINK),a=calm?.45:.62*Math.abs(Math.cos(p*Math.PI*3))*(1-p*.35),col=COLOR[b.end];g.fillStyle=`rgba(${col},${a})`;g.fillRect(x0,y0,W,H);g.strokeStyle=`rgb(${col})`;g.lineWidth=5;g.strokeRect(x0+2.5,y0+2.5,W-5,H-5)}}
+  if(h&&(b.held||only)){const t=h.code;g.font='700 '+Math.max(13,Math.min(22,W/11))+'px Rubik,sans-serif';g.textAlign='center';const w=g.measureText(t).width+20;g.fillStyle='#0e171ce0';g.fillRect(x0+W/2-w/2,y0+H-46,w,38);g.fillStyle='#fff';g.fillText(t,x0+W/2,y0+H-20)}
   g.restore()};
+// A click holds a fight and copies its code; another lets it go on. A click on a counter copies the codes behind it.
+const copy=async(text,what)=>{try{await navigator.clipboard.writeText(text)}catch{const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();document.execCommand('copy');t.remove()}$('said').textContent=what;clearTimeout(copy.t);copy.t=setTimeout(()=>$('said').textContent='',4000)};
+c.onclick=e=>{if(!boards.length)return;const{k,r}=grid(boards.length),q=c.getBoundingClientRect(),b=boards[Math.floor((e.clientY-q.top)/(q.height/r))*k+Math.floor((e.clientX-q.left)/(q.width/k))];if(!b?.hunt)return;b.held=!b.held;if(b.held)copy(b.hunt.code,'Код скопирован: '+b.hunt.code)};
+for(const r of['win','pass','loss'])$(r).parentElement.onclick=()=>{const a=ended[r];if(a.length)copy(a.join('\n'),`Скопировано кодов: ${a.length}`)};
+addEventListener('hashchange',()=>location.reload());
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 // --- how many fights ---
@@ -101,13 +112,16 @@ const tick=n=>{const dt=Math.min(100,n-last);last=n;if(dt>40)slowFrames++;const 
   if(boards.length){const{k,r}=grid(boards.length),w=W/k,h=H/r;boards.forEach((b,i)=>{b.play(dt);paint(b,(i%k)*w+1,Math.floor(i/k)*h+1,w-2,h-2,d)})}
   requestAnimationFrame(tick)};
 requestAnimationFrame(tick);
-const begin=()=>{sizes=steps();const n=pool.length;level=Math.max(0,sizes.findLastIndex(s=>s<=n));resize(sizes[level]);setInterval(()=>{if(!document.hidden)adapt()},1000)};
-addEventListener('resize',()=>{if(!boards.length)return;sizes=steps();level=Math.max(0,Math.min(sizes.length-1,sizes.findLastIndex(s=>s<=boards.length)));lock=[1e9,0];resize(sizes[level])});
+const begin=()=>{if(only){sizes=[1];level=0;resize(1);$('count').textContent=only.build===build?'Один бой по коду, по кругу':`Код от сборки ${only.build}, а здесь ${build}: бой может пойти иначе`;return}sizes=steps();const n=pool.length;level=Math.max(0,sizes.findLastIndex(s=>s<=n));resize(sizes[level]);setInterval(()=>{if(!document.hidden)adapt()},1000)};
+addEventListener('resize',()=>{if(!boards.length||only)return;sizes=steps();level=Math.max(0,Math.min(sizes.length-1,sizes.findLastIndex(s=>s<=boards.length)));lock=[1e9,0];resize(sizes[level])});
+// The build is known by its files, so a code can never name the wrong one.
+const stamp=async()=>{const all=await Promise.all(BUILD_FILES.map(async f=>(await fetch(f)).text())),d=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(all.join('\n'))));build=[...d.slice(0,2)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const stamped=stamp().catch(e=>console.error(e));
 const cores=Math.max(2,Math.min(16,navigator.hardwareConcurrency||4,matchMedia('(pointer:coarse)').matches?4:16));
 let up=0;for(let i=0;i<cores;i++){const w=new Worker('./worker.js',{type:'module'});
   w.onerror=()=>{if(!pool.length)$('count').textContent='Агенты не запустились. Нужен свежий браузер: Chrome 112, Firefox 121, Safari 18.2 или новее.'};
-  w.onmessage=({data})=>{if(data==='ready'){pool.push(w);if(++up===cores)begin()}else{const j=w.job;w.job=null;if(data[0]?.startsWith('ERR'))console.error(data[0]);j.r(data)}pump()}}
+  w.onmessage=({data})=>{if(data==='ready'){pool.push(w);if(++up===cores)stamped.then(begin)}else{const j=w.job;w.job=null;if(data[0]?.startsWith('ERR'))console.error(data[0]);j.r(data)}pump()}}
 globalThis.boardsDone=()=>boards.filter(b=>b.done>0&&b.done<500).map(b=>b.end).join();
-globalThis.wall=boards;
+globalThis.wall=boards;globalThis.ended=ended;
 globalThis.stats=()=>({boards:boards.length,level,lock:lock[0],queue:queue.length,total,lead:boards.map(b=>b.hunt?Math.round(b.lead(b.hunt)):-1)});
 </script></body></html>

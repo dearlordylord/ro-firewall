@@ -1,6 +1,6 @@
 # ro-firewall
 
-**Play with it: https://dearlordylord.github.io/ro-firewall/viewer/live/** A wall of fights, mages with Fire Wall against Stings: as many at once as the computer can think through. Green: won, yellow: would not fight, red: died.
+**Play with it: https://dearlordylord.github.io/ro-firewall/viewer/live/** A wall of fights, mages with Fire Wall against Stings: as many at once as the computer can think through. Green: won, yellow: would not fight, red: died. A click on a fight copies its code; `node tools/replay.mjs CODE` plays it again move by move, and the page opened with `#CODE` shows it alone.
 
 A simulation of the vertical Fire Wall technique from Ragnarok Online, with a Bend 2 core. See [ROADMAP.md](ROADMAP.md) for the goals and [docs/MODEL.md](docs/MODEL.md) for the rules.
 
