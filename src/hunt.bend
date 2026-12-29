@@ -186,10 +186,13 @@ def advance(m: Mob) -> Mob:
       Mob{k, (x + W.dx(d) : U32), (y + W.dy(d) : U32), d, ((lo >> 3n : U32) .|. ((hi .&. 7 : U32) << 27n : U32) : U32), (hi >> 3n : U32), (len - 1 : U32), none(), step, burn, swing, wait, awake, hp}
 
 # After a change of cell: when does the fire here hit next? pf is the phase of the fire clock.
-def feel(m: Mob, fs: List<&2, Flame>, +t: U32, pf: U32) -> Mob:
+# The server looks at the fire every 100 ms, so a fast mob may finish a step, and strike, before it flies
+# back. What fire cannot stop takes five hits per look; here that is one every 20 ms.
+def feel(m: Mob, fs: List<&2, Flame>, +t: U32, +pf: U32) -> Mob:
   match m:
-    case Mob{k, +x, +y, d, lo, hi, len, due, step, _, swing, wait, awake, hp}:
-      Mob{k, x, y, d, lo, hi, len, due, step, A.pick(lit(fs, W.at(x, y), t), tick_at(t, pf, 20), none()), swing, wait, awake, hp}
+    case Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, +hold}, +x, +y, d, lo, hi, len, due, step, _, swing, wait, awake, hp}:
+      beat = A.pick(U32.is_eq(hold, 1), tick_at(t, pf, 100), tick_at(t, (pf % 20 : U32), 20))
+      Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold}, x, y, d, lo, hi, len, due, step, A.pick(lit(fs, W.at(x, y), t), beat, none()), swing, wait, awake, hp}
 
 # --- attacks ---
 

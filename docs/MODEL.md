@@ -17,7 +17,7 @@ In `duel.bend` except where marked.
 - Whether all three cells get crossed depends on the player's cell when the mob re-plans, not on the final one. The agent therefore also chooses when to retreat.
 - Keep 3 cells between the player and the near fire cell for mobs faster than 190 ms per cell, otherwise 2.
 - (not yet) Fire never stops undead and fire-element mobs, not even on the first hit.
-- Run the fire at 20 ms with one hit per tick to match the wiki on bosses.
+- The server looks at the fire every 100 ms. A mob faster than 200 ms per cell can be burnt, finish its step, strike the mage and only then fly back. Fire takes five hits per look from what it cannot stop; the code spreads them as one every 20 ms.
 - The player cannot walk while casting, and a walk request that arrives during the cast is lost.
 - A mob reaches one cell further against a walking player. Attack range depends on the mob.
 - (not yet) Other mobs: a hard mask on cells inside an aggressive mob's view, not a cost.
@@ -29,14 +29,14 @@ In `duel.bend` except where marked.
 
 ## What version 1 showed (128 fights per line, one-way latency)
 
-| Latency | Rule, cast at 10 cells | Rule, cast at 12 cells | Search blind to ping | Search |
+| Latency | Rule, cast at 12 cells, retreat 3 | Same, retreat 4 | Search blind to ping | Search |
 |---|---|---|---|---|
-| 20-30 ms | 116 unhurt, 3598 hits | 116, 3535 | 116, 3781 | 116, 3786 |
-| 60-140 ms | 107, 3321 | 116, 3549 | 106, 3439 | 116, 3798 |
-| 100-250 ms, 5% spikes of 400 | 83, 2559 | 109, 3350 | 80, 2625 | 109, 3544 |
+| 20-30 ms | 87 unhurt, 3189 hits | 116, 3372 | 114, 3636 | 111, 3617 |
+| 60-140 ms | 87, 3182 | 115, 3358 | 89, 2879 | 107, 3561 |
+| 100-250 ms, 5% spikes of 400 | 80, 2988 | 108, 3170 | 51, 1613 | 103, 3318 |
 
-- On open ground a well-tuned rule keeps the mage as safe as the search does. The search adds 6-7% hits.
-- Planning for the latency matters: without it the search drops from 109 to 80 at the worst setting.
+- On open ground a well-tuned rule is at least as safe as the search. The search trades a little safety for 5-7% more hits.
+- Planning for the latency matters: without it the search drops from 103 to 51 at the worst setting.
 - 11 of the 128 mobs start exactly in line with the mage. No plan in version 1 can make them walk along the wall; the mage has to step aside first or cast on its own cell.
 
 ## Order of work

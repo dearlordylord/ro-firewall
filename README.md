@@ -7,6 +7,9 @@ A simulation of the vertical Fire Wall technique from Ragnarok Online, with a Be
 - `src/agent.bend`: delayed view, the search that picks a plan, and a fixed rule to compare with.
 - `viewer/`: open `index.html` to watch recorded fights; `viewer/build.sh` records them again.
 - `src/world.bend`: several mobs, obstacles, knockback and shared fire. The player stands still.
+- `src/hunt.bend`: a mage and any number of mobs of any kind on a piece of a real map. Mobs are plain numbers.
+- `src/scenes.bend`: scenes with real walls, spawns and stats, made by `tools/scenes.py` from an rAthena checkout.
+- `test/duel_match.bend`: `hunt.bend` against `duel.bend` on 16384 random fights. `test/strike.bend`: burnt, strikes, then flies back.
 - `reference/`: the same rules in JavaScript, for comparing results.
 - `lab/blood-lag/`: an exhaustive search over lag patterns, in Blood.
 

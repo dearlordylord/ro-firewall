@@ -225,7 +225,7 @@ def burn(s: World) -> World:
   match s:
     case World{+t, hits, +end, +pf, pa, +mob, hero, +fire, mail}:
       +i = burning(mob, fire)
-      burn.go(U32.is_eq(end, 0) && U32.is_eq((t % 20 : U32), pf) && (i < 3 : U32), i, World{t, hits, end, pf, pa, mob, hero, fire, mail})
+      burn.go(U32.is_eq(end, 0) && U32.is_eq((t % 100 : U32), pf) && (i < 3 : U32), i, World{t, hits, end, pf, pa, mob, hero, fire, mail})
 
 # 0: nothing, 1: the mage is in reach, one cell further while walking, 2: set off again.
 def think.go(kind: U32, m: Mob, h: Hero, t: U32, s: World) -> World:
@@ -258,7 +258,7 @@ def next_at(+t: U32, phase: U32, +period: U32) -> U32:
 def upcoming(s: World, +t: U32) -> U32:
   match s:
     case World{_, _, _, pf, pa, +mob, Hero{_, _, _, _, hdue, cast, _, _}, Fire{x, y, vert, u, v, w, +until}, Mail{mc, _, mw, _, _}}:
-      flame = A.pick((burning(mob, Fire{x, y, vert, u, v, w, until}) < 3 : U32), next_at(t, pf, 20), none())
+      flame = A.pick((burning(mob, Fire{x, y, vert, u, v, w, until}) < 3 : U32), next_at(t, pf, 100), none())
       U32.min(U32.min(U32.min(next_at(t, pa, 100), due_of(mob)), U32.min(hdue, cast)), U32.min(U32.min(until, flame), U32.min(mc, mw)))
 
 def event(s: World) -> World:

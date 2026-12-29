@@ -58,11 +58,11 @@ def imagine(s: D.World, after: Bool, now: U32, cast: U32, +net: Net, i: U32, +se
   match s after:
     case D.World{+t, hits, end, _, _, mob, hero, fire, D.Mail{mc, aim, _, _, _}} False{}:
       +r = mix(seed)
-      worth(D.until(D.World{t, hits, end, (r % 20 : U32), ((r >> 8n : U32) % 100 : U32), mob, hero, fire,
+      worth(D.until(D.World{t, hits, end, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32), mob, hero, fire,
         mail_before(i, now, delay(net, mix((seed + 1 : U32))), delay(net, mix((seed + 2 : U32))))}, (t + 20000 : U32)))
     case D.World{t, hits, end, _, _, mob, hero, fire, D.Mail{mc, aim, _, _, _}} True{}:
       +r = mix(seed)
-      worth(D.until(D.World{t, hits, end, (r % 20 : U32), ((r >> 8n : U32) % 100 : U32), mob, hero, fire,
+      worth(D.until(D.World{t, hits, end, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32), mob, hero, fire,
         mail_after(i, now, delay(net, mix((seed + 1 : U32))), delay(net, mix((seed + 2 : U32))), t, cast, U32.is_ne(mc, D.none()), aim)}, (t + 20000 : U32)))
 
 # Every plan is tried on the same futures, so the comparison is fair.
@@ -88,14 +88,14 @@ def search(d: Nat, +i: U32, +s: D.World, +after: Bool, +now: U32, +cast: U32, +n
       a b = search(p, (i * 2 : U32), s, after, now, cast, net, seed) search(p, (i * 2 + 1 : U32), s, after, now, cast, net, seed)
       better(a, b)
 
-# --- a fixed rule to compare with: fire beside the mob's line once it is `reach` cells away, step back 700 ms later ---
+# --- a fixed rule to compare with: fire beside the mob's line once it is `reach` cells away, step 4 cells back 700 ms later ---
 
 def rule.go(after: Bool, aim: U32, back: U32, close: Bool, ready: Bool) -> Best:
   match after:
     case False{}:
       Best{0, (aim + back * 4 + A.pick(close, 0, 256) : U32)}
     case True{}:
-      Best{0, (back + A.pick(ready, 0, 8) : U32)}
+      Best{0, (back + 4 + A.pick(ready, 0, 8) : U32)}
 
 def rule(s: D.World, after: Bool, now: U32, cast: U32, reach: U32) -> Best:
   match s after:
@@ -203,7 +203,7 @@ def opening(seed: U32) -> D.World:
   +up = U32.is_eq(((r >> 9n : U32) .&. 1 : U32), 0)
   +major = A.pick(U32.is_eq(((r >> 10n : U32) .&. 1 : U32), 0), (64 + far : U32), (64 - far : U32))
   +minor = (56 + side : U32)
-  D.World{0, 0, 0, ((r >> 11n : U32) % 20 : U32), ((r >> 16n : U32) % 100 : U32),
+  D.World{0, 0, 0, ((r >> 11n : U32) % 100 : U32), ((r >> 16n : U32) % 100 : U32),
     D.Mob{A.pick(up, minor, major), A.pick(up, major, minor), 0, 0, 0, D.none(), 0, (150 + ((r >> 23n : U32) % 6 : U32) * 10 : U32)},
     D.Hero{64, 64, 0, 0, D.none(), D.none(), 0, 0}, D.Fire{0, 0, 0, 0, 0, 0, D.none()},
     D.Mail{D.none(), 0, D.none(), 0, 0}}
