@@ -246,6 +246,19 @@ def advise(l: H.Live, from: U32, lag: U32) -> H.Live:
       +t = H.time_of(s)
       consult((t >= from : U32) && U32.is_eq((t % 100 : U32), pa_of(s)) && ready(s), a, s, lag)
 
+def all_dead(ms: List<&2, H.Mob>) -> Bool:
+  match ms:
+    case Nil{}:
+      True{}
+    case Con{m, rest}:
+      U32.is_eq(H.hp_of(m), 0) && all_dead(rest)
+
+# With every mob dead nothing more will happen.
+def settled(r: H.Turn) -> H.Turn:
+  match r:
+    case H.Turn{over, n, H.Live{a, H.World{t, pf, pa, h, m, fs, +ms}}}:
+      H.Turn{over || all_dead(ms), n, H.Live{a, H.World{t, pf, pa, h, m, fs, ms}}}
+
 # Play on with the rule in charge from time `from`.
 def tour(fuel: Nat, r: H.Turn, +limit: U32, +from: U32, +lag: U32) -> H.Live:
   match fuel r:
@@ -254,7 +267,7 @@ def tour(fuel: Nat, r: H.Turn, +limit: U32, +from: U32, +lag: U32) -> H.Live:
     case 1n+_ H.Turn{True{}, _, l}:
       l
     case 1n+f H.Turn{False{}, n, H.Live{a, s}}:
-      tour(f, H.ahead(advise(H.event(a, s, n), from, lag), limit), limit, from, lag)
+      tour(f, settled(H.ahead(advise(H.event(a, s, n), from, lag), limit)), limit, from, lag)
 
 def play(a: Array<U32>, s: H.World, +limit: U32, from: U32, lag: U32) -> H.Live:
   tour(60000n, H.ahead(H.Live{a, s}, limit), limit, from, lag)
@@ -372,10 +385,11 @@ def less(r: Array<U32> & U32, n: U32) -> Array<U32> & U32:
     case Tuple{a, v}:
       (a, (v - n : U32))
 
-def valued(l: H.Live) -> Array<U32> & U32:
+# A fight won early is valued as if watched to the end.
+def valued(l: H.Live, limit: U32) -> Array<U32> & U32:
   match l:
-    case H.Live{a, s}:
-      (a, value(s))
+    case H.Live{a, +s}:
+      (a, value(H.at_time(s, A.pick(U32.is_eq(H.health(s), 0), H.time_of(s), limit))))
 
 # One future after one move, seen from the view s at client time now. The clock phases are unknown and drawn.
 def imagine(a: Array<U32>, s: H.World, +now: U32, m: Next, +net: G.Net, +seed: U32) -> Array<U32> & U32:
@@ -383,7 +397,7 @@ def imagine(a: Array<U32>, s: H.World, +now: U32, m: Next, +net: G.Net, +seed: U
     case Next{_, from, +p}:
       +r = G.mix(seed)
       mail = ship(p, now, G.delay(net, G.mix((seed + 1 : U32))), G.delay(net, G.mix((seed + 2 : U32))), G.delay(net, G.mix((seed + 3 : U32))))
-      less(valued(play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net))), legwork(p))
+      less(valued(play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net)), (now + horizon() : U32)), legwork(p))
 
 type Cand is Data:
   Cand{i: U32, sum: U32}
@@ -547,7 +561,7 @@ def tests(n: Nat, r: Array<U32> & U32, +k: H.Breed, +net: G.Net, +i: U32, sum: U
       (sum + v : U32)
     case 1n+p Tuple{a, v}:
       s = with_phases(lone(k, (8 + i : U32), 22), ((i * 37 : U32) % 100 : U32), ((i * 61 : U32) % 100 : U32))
-      tests(p, valued(play(a, s, 40000, 0, round_trip(net))), k, net, (i + 1 : U32), (sum + v : U32))
+      tests(p, valued(play(a, s, 40000, 0, round_trip(net)), 40000), k, net, (i + 1 : U32), (sum + v : U32))
 
 # Sixteen hunts of a single mob by the rule on an open field: the average outcome, or 0 when it does not pay.
 def prize_of(k: H.Breed, net: G.Net) -> U32:

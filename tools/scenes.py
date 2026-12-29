@@ -2,10 +2,11 @@
 """Cut 32x32 scenes out of real maps and fill them with the mobs that spawn there.
 
 usage: scenes.py RATHENA_DIR map:count ... > src/scenes.bend
+       scenes.py RATHENA_DIR --live map ... > viewer/live/data.js   whole maps for the browser
 
 Everything about a mob comes from the database: speed, reach, attacks, element. MATK is the mage's.
 """
-import random, re, struct, sys, zlib
+import base64, json, random, re, struct, sys, zlib
 from pathlib import Path
 
 MATK, HOLD_FIRE = 700, {"Undead", "Fire"}
@@ -114,6 +115,29 @@ def scene(name, rng):
         ids = rng.choices(list(kinds), weights=list(kinds.values()), k=count)
         return name, ox, oy, rows, hero, list(zip(ids, rng.sample(far, count)))
 
+
+def live(names):
+    """Whole maps, one bit per cell, with their aggressive mobs, for the page to make its own scenes."""
+    out, kinds = [], {}
+    for name in names:
+        xs, ys, packed = cache[name]
+        g = zlib.decompress(packed)
+        bits = bytearray((xs * ys + 7) // 8)
+        for i, c in enumerate(g):
+            if c in (0, 3, 6):
+                bits[i >> 3] |= 1 << (i & 7)
+        live_ones = {i: n for i, n in spawns(name).items() if MODES.get(int(field(db[i], "Ai", 6)), 1) & 4}
+        for i in live_ones:
+            nums = [int(x) for x in re.findall(r"-?\d+", breed(i))]
+            kinds[i] = {"name": field(db[i], "Name", "?"), "k": nums}
+        out.append({"name": name, "w": xs, "h": ys, "free": base64.b64encode(bits).decode(), "spawns": live_ones})
+    print("// Made by tools/scenes.py from rAthena maps, spawns and mob data (GPL-3.0). Do not edit.")
+    print("export const MAPS=" + json.dumps(out, separators=(",", ":")) + ";\nexport const KINDS=" + json.dumps(kinds, separators=(",", ":")) + ";")
+
+
+if sys.argv[2] == "--live":
+    live(sys.argv[3:])
+    sys.exit()
 
 rng = random.Random(7)
 print("import Base\nimport ./hunt.bend as H\n\n# Made by tools/scenes.py from rAthena maps, spawns and mob data. Do not edit.")

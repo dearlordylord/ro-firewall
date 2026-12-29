@@ -1,0 +1,48 @@
+// The hunt, played ahead of the picture. The Bend core (core.mjs) does the rules and the thinking; this file
+// passes requests around, splits the search over the cores of the pool, and keeps the best moves.
+export const NEVER=4294967295;
+const mix=x=>{x=Math.imul(x,2654435761)>>>0;const y=Math.imul((x^(x>>>15))>>>0,2246822519)>>>0,z=Math.imul((y^(y>>>13))>>>0,3266489917)>>>0;return(z^(z>>>16))>>>0};
+const nums=s=>s.trim().split(/ +/).map(Number);
+// [samples, how many stay]: every round looks harder at fewer moves
+const ROUNDS=[[2,256],[4,64],[8,16],[16,1]],AGAIN=[[8,16],[16,1]];
+
+export const MAGE=c=>[c&31,c>>5,0,0,0,NEVER,0,NEVER,0,0,6000,800];
+export const mob=(kind,prize,x,y)=>[...kind.slice(0,9),prize,x,y,0,0,0,0,NEVER,0,NEVER,0,0,0,kind[5]];
+
+export const read=a=>{const h=a.slice(3,15);let i=21;const fs=[],ms=[];
+  for(let n=a[i++];n>0;n--,i+=3)fs.push({x:a[i]&31,y:a[i]>>5,n:a[i+1],until:a[i+2]});
+  for(let n=a[i++];n>0;n--,i+=23)ms.push({id:a[i],max:a[i+5],x:a[i+10],y:a[i+11],due:a[i+16],step:a[i+17],awake:a[i+21],hp:a[i+22]});
+  return{t:a[0],h:{x:h[0],y:h[1],len:h[4],due:h[5],step:h[6],cast:h[7],tc:h[8],hp:h[10],sp:h[11]},mail:a.slice(15,21),fs,ms}};
+
+// scene: {rows, mage: cell, mobs: [numbers]}; net: [base, jitter, percent, spike]; ask(text) -> lines
+export class Hunt{
+  constructor(scene,net,seed,ask){const r=mix(seed);Object.assign(this,{rows:scene.rows,net:net.join(' '),seed,ask,frames:[],shots:[],views:[],over:false,stopped:false,now:0,view:0,next:0,busy:0});
+    this.state=[0,r%100,(r>>>8)%100,...MAGE(scene.mage),NEVER,0,NEVER,0,NEVER,0,0,scene.mobs.length,...scene.mobs.flat()];this.frames.push(read(this.state))}
+  get ready(){return this.over?Infinity:this.frames.length?this.now-1200:0}
+  async step(){
+    const r=this.rows.join(' ');
+    const lines=await this.ask(`1 ${this.now} ${this.view} ${this.next} ${this.now+1000} ${this.seed} ${this.net} ${r} ${this.state.join(' ')}`);
+    for(const l of lines){const c=l.indexOf(' '),w=l.slice(0,c),a=nums(l.slice(c));
+      if(w==='f')this.frames.push(read(a));
+      else if(w==='v')this.views.push(a[1]);
+      else{this.view=a[1];this.state=a.slice(2);this.now=a[0]+50;if(w==='choose')await this.choose(a[0],r)}}
+    const s=read(this.state);
+    if(!s.h.hp||s.ms.every(m=>!m.hp)||this.now>90000||(this.calm>=12&&!s.ms.some(m=>m.hp&&m.awake)))this.over=true}
+  async choose(now,r){
+    const t0=performance.now(),seed=(mix((this.seed+now*7)>>>0)+5)>>>0,state=this.state.join(' ');
+    // While the mage stands and nothing new has happened, the best moves of the last full look are enough for a second.
+    const w=read(this.state),mark=[w.h.x,w.h.y,w.h.hp,w.h.sp,...w.ms.map(m=>m.awake+(m.hp?2:0)),...w.fs.map(q=>q.n?1:0)].join();
+    const again=this.top&&mark===this.mark&&now-this.full<1000;
+    let left=again?this.top.map(c=>({...c,sum:0})):nums((await this.ask(`2 ${r} ${state}`))[0]).map((i,rank)=>({i,rank,sum:0}));
+    if(!again){this.full=now;this.mark=mark}
+    const rounds=again?AGAIN:ROUNDS;
+    for(let k=0;k<rounds.length;k++){const[n,keep]=rounds[k],parts=[],size=Math.max(1,Math.ceil(Math.min(12,left.length/16)));
+      for(let i=0;i<left.length;i+=size)parts.push(left.slice(i,i+size));
+      await Promise.all(parts.map(async p=>{const a=nums((await this.ask(`3 ${n} ${now} ${(seed+7919+k*1000)>>>0} ${this.net} ${p.length} ${p.map(c=>c.i).join(' ')} ${r} ${state}`))[0]);p.forEach((c,i)=>c.sum+=a[i])}));
+      if(this.stopped)return;
+      left.sort((a,b)=>b.sum-a.sum||a.rank-b.rank);if(!again&&k===1)this.top=left.slice(0,64);left=left.slice(0,keep)}
+    const best=left[0],a=nums((await this.ask(`4 ${best.i} ${now} ${seed} ${this.net} ${r} ${state}`))[0]);
+    this.next=a[0];this.state=a.slice(1);const m=read(this.state).mail;
+    if(m[0]===NEVER&&m[2]===NEVER)this.calm=(this.calm||0)+1;else{this.calm=0;this.shots.push({now,mail:m})}
+    this.busy+=performance.now()-t0}
+}
