@@ -47,7 +47,10 @@ def maps():
 
 def modes():
     text = (root / "doc/mob_db_mode_list.txt").read_text()
-    return {int(a): int(m, 16) for a, m in re.findall(r"^(\d\d): (0x[0-9A-Fa-f]+)", text, re.M)}
+    out = {}
+    for a, m in re.findall(r"^(\d\d): (0x[0-9A-Fa-f]+)", text, re.M):
+        out.setdefault(int(a), int(m, 16))  # a second list further down numbers the mob classes
+    return out
 
 
 def walks(i):
