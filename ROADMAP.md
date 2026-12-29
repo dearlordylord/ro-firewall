@@ -15,17 +15,19 @@ Rules for the work:
 - [x] The mob burns, still strikes, then flies back.
 
 ## Now: an agent for real maps
-- [ ] A fixed rule that can hunt one mob. Test: it must find Stings worth hunting.
+- [x] A fixed rule that can hunt one mob. On open ground it kills a Sting 16 times of 16 unhurt, a Cramp always but gets bitten, and always dies to a Gargoyle.
+- [x] Scenes with a real crowd: mostly one mob, then 2, 3, 4, seldom 6. Spawn density agrees: 1.0 to 1.3 mobs per screen.
 - [ ] Search over next moves, with the rule playing on after each.
 - [ ] Test on the sewer: hunts Stings, avoids Gargoyles, takes Cramps when it suits.
 - [ ] Viewer for maps: walls, several mobs, what the player sees.
 - **Stop when** it clearly beats the rule on scenes with walls, or after two rounds of tuning.
 
 ## Next
+- [ ] Casting into the mobs while the wall holds them: that is what the wall is for. Bolts first, then Storm Gust; SP.
 - [ ] Trains: pull several mobs into one line. Measure mobs hit per wall.
+- [ ] A second and third wall for a crowd. Placing the next one is walking and positioning too.
 - [ ] Do not wake neighbours: asleep mobs nearby stay asleep unless wanted.
 - [ ] Where to retreat: dead ends, corners, corridors.
-- [ ] Other spells while the wall holds (bolts, Storm Gust), SP.
 - [ ] Mob skills that change the plan, such as the Sting's Quagmire.
 
 ## Raised at the start, still open

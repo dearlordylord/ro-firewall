@@ -20,7 +20,7 @@ def walls(n: Nat, a: Array<U32>, +y: U32) -> Array<U32>:
 def same_mob(m: D.Mob) -> H.Mob:
   match m:
     case D.Mob{x, y, d, _, _, _, _, speed}:
-      H.Mob{H.Breed{1, speed, 1, 1000, 100, 1000, 1, 1000, 1}, (x - 48 : U32), (y - 48 : U32), d, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 1, 1000}
+      H.Mob{H.Breed{1, speed, 1, 1000, 100, 1000, 1, 1000, 1, 0}, (x - 48 : U32), (y - 48 : U32), d, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 1, 1000}
 
 def same_world(s: D.World, m: H.Mail) -> H.World:
   match s:

@@ -74,11 +74,16 @@ def breed(i):
     undead = element in HOLD_FIRE or field(b, "Race", "") == "Undead"
     atk = [int(field(b, k, 0)) for k in ("Attack", "Attack2")]
     nums = (i, field(b, "WalkSpeed", 150), field(b, "AttackRange", 1), field(b, "AttackDelay", 1000), sum(atk) // 2,
-            field(b, "Hp", 1), int(hit), field(b, "BaseExp", 0), 0 if undead else 1)
+            field(b, "Hp", 1), int(hit), field(b, "BaseExp", 0), 0 if undead else 1, 0)
     return "H.Breed{" + ", ".join(map(str, nums)) + "}"
 
 
-def scene(name, rng, count=6):
+# How many mobs a mage meets at once: mostly one, now and then more.
+CROWD = {1: 48, 2: 26, 3: 13, 4: 8, 6: 5}
+
+
+def scene(name, rng):
+    count = rng.choices(list(CROWD), weights=list(CROWD.values()))[0]
     xs, ys, packed = cache[name]
     g = zlib.decompress(packed)
     kinds = spawns(name)
@@ -104,6 +109,9 @@ print("def mob(+k: H.Breed, x: U32, y: U32) -> H.Mob:\n  H.Mob{k, x, y, 0, 0, 0,
 total, legend = 0, []
 for arg in sys.argv[2:]:
     name, n = arg.split(":")
+    xs, ys, packed = cache[name]
+    room = sum(c in (0, 3, 6) for c in zlib.decompress(packed))
+    print(f"{name}: {sum(spawns(name).values()) * 550 / room:.1f} mobs per scene by spawn density", file=sys.stderr)
     for _ in range(int(n)):
         name, ox, oy, rows, hero, ms = scene(name, rng)
         print(f"# {name} at {ox},{oy}: " + ", ".join(field(db[i], "Name", "?") for i, _ in ms))

@@ -6,9 +6,9 @@ import ./world.bend as W
 # Times are ms, a cell is y*32+x, none() is "never". The array holds the map and path scratch.
 
 # What a mob is: numbers only. hold 0: fire neither stops nor pushes it (undead, fire element).
-# burnt: damage of one fire hit. worth: what killing it is worth.
+# burnt: damage of one fire hit. worth: experience for the kill. prize: worth after what the hunt costs, 0 if it does not pay.
 type Breed is Data:
-  Breed{id: U32, speed: U32, range: U32, delay: U32, bite: U32, max: U32, burnt: U32, worth: U32, hold: U32}
+  Breed{id: U32, speed: U32, range: U32, delay: U32, bite: U32, max: U32, burnt: U32, worth: U32, hold: U32, prize: U32}
 
 # due, step, lo, hi, len: walking, as in world.bend. burn: next fire hit. swing: next attack. wait: no new path before.
 type Mob is Data:
@@ -129,9 +129,9 @@ def leave.go(still: Bool, m: Mob, t: U32) -> Mob:
   match still m:
     case True{} Mob{k, x, y, d, _, _, _, _, step, burn, swing, wait, awake, hp}:
       Mob{k, x, y, d, 0, 0, 0, none(), step, burn, swing, wait, awake, hp}
-    case False{} Mob{Breed{id, +speed, range, delay, bite, max, burnt, worth, hold}, x, y, d, +lo, hi, len, _, _, burn, swing, wait, awake, hp}:
+    case False{} Mob{Breed{id, +speed, range, delay, bite, max, burnt, worth, hold, prize}, x, y, d, +lo, hi, len, _, _, burn, swing, wait, awake, hp}:
       +s = stride(lo, speed)
-      Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold}, x, y, d, lo, hi, len, (t + s : U32), s, burn, swing, wait, awake, hp}
+      Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold, prize}, x, y, d, lo, hi, len, (t + s : U32), s, burn, swing, wait, awake, hp}
 
 def len_of(m: Mob) -> U32:
   match m:
@@ -185,14 +185,14 @@ def advance(m: Mob) -> Mob:
       +d = (lo .&. 7 : U32)
       Mob{k, (x + W.dx(d) : U32), (y + W.dy(d) : U32), d, ((lo >> 3n : U32) .|. ((hi .&. 7 : U32) << 27n : U32) : U32), (hi >> 3n : U32), (len - 1 : U32), none(), step, burn, swing, wait, awake, hp}
 
-# After a change of cell: when does the fire here hit next? pf is the phase of the fire clock.
+# After a change of cell: when does the fire here hit next? Never, for a dead mob. pf is the phase of the fire clock.
 # The server looks at the fire every 100 ms, so a fast mob may finish a step, and strike, before it flies
 # back. What fire cannot stop takes five hits per look; here that is one every 20 ms.
 def feel(m: Mob, fs: List<&2, Flame>, +t: U32, +pf: U32) -> Mob:
   match m:
-    case Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, +hold}, +x, +y, d, lo, hi, len, due, step, _, swing, wait, awake, hp}:
+    case Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, +hold, prize}, +x, +y, d, lo, hi, len, due, step, _, swing, wait, awake, +hp}:
       beat = A.pick(U32.is_eq(hold, 1), tick_at(t, pf, 100), tick_at(t, (pf % 20 : U32), 20))
-      Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold}, x, y, d, lo, hi, len, due, step, A.pick(lit(fs, W.at(x, y), t), beat, none()), swing, wait, awake, hp}
+      Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold, prize}, x, y, d, lo, hi, len, due, step, A.pick((hp > 0 : U32) && lit(fs, W.at(x, y), t), beat, none()), swing, wait, awake, hp}
 
 # --- attacks ---
 
@@ -204,8 +204,8 @@ def struck(h: Hero, bite: U32) -> Hero:
 # The mob stands still; if its attack is ready the mage is hit and loses the cast.
 def attack.go(ready: Bool, m: Mob, e: Env, t: U32) -> Duo:
   match ready m e:
-    case True{} Mob{Breed{id, speed, range, +delay, +bite, max, burnt, worth, hold}, x, y, d, lo, hi, len, due, step, burn, _, wait, awake, hp} Env{a, h, fs}:
-      Duo{Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold}, x, y, d, lo, hi, len, due, step, burn, (t + delay : U32), wait, awake, hp}, Env{a, struck(h, bite), fs}}
+    case True{} Mob{Breed{id, speed, range, +delay, +bite, max, burnt, worth, hold, prize}, x, y, d, lo, hi, len, due, step, burn, _, wait, awake, hp} Env{a, h, fs}:
+      Duo{Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold, prize}, x, y, d, lo, hi, len, due, step, burn, (t + delay : U32), wait, awake, hp}, Env{a, struck(h, bite), fs}}
     case False{} m e:
       Duo{m, e}
 
@@ -287,10 +287,10 @@ def think(on: Bool, m: Mob, e: Env, +t: U32) -> Duo:
   match on m e:
     case False{} m e:
       Duo{m, e}
-    case True{} Mob{Breed{id, speed, +range, delay, bite, max, burnt, worth, hold}, +x, +y, d, lo, hi, len, +due, step, burn, swing, +wait, +awake, hp} Env{a, Hero{+px, +py, hlo, hhi, +hlen, hdue, hstep, cast, tc, lock, hhp}, fs}:
+    case True{} Mob{Breed{id, speed, +range, delay, bite, max, burnt, worth, hold, prize}, +x, +y, d, lo, hi, len, +due, step, burn, swing, +wait, +awake, hp} Env{a, Hero{+px, +py, hlo, hhi, +hlen, hdue, hstep, cast, tc, lock, hhp}, fs}:
       far = dist(x, y, px, py)
       reach = A.pick(U32.is_eq(awake, 1), (range + U32.min(hlen, 1) : U32), 10)
-      think.go((far <= reach : U32), Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold}, x, y, d, lo, hi, len, due, step, burn, swing, wait, awake, hp},
+      think.go((far <= reach : U32), Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold, prize}, x, y, d, lo, hi, len, due, step, burn, swing, wait, awake, hp},
         Env{a, Hero{px, py, hlo, hhi, hlen, hdue, hstep, cast, tc, lock, hhp}, fs}, x, y, U32.is_eq(due, none()) && (t >= wait : U32), t)
 
 def close(m: Mob, h: Hero) -> Bool:
@@ -377,10 +377,10 @@ def scorch(on: Bool, m: Mob, e: Env, +t: U32, pf: U32) -> Duo:
   match on m e:
     case False{} m e:
       Duo{m, e}
-    case True{} Mob{Breed{id, speed, range, delay, bite, max, +burnt, worth, +hold}, +x, +y, d, lo, hi, len, due, step, _, swing, wait, _, +hp} Env{a, h, +fs}:
+    case True{} Mob{Breed{id, speed, range, delay, bite, max, +burnt, worth, +hold, prize}, +x, +y, d, lo, hi, len, due, step, _, swing, wait, _, +hp} Env{a, h, +fs}:
       +c = W.at(x, y)
       left = (hp - U32.min(hp, burnt) : U32)
-      scorch.lit(lit(fs, c, t), hold, Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold}, x, y, d, lo, hi, len, due, step, none(), swing, wait, 1, hp}, left, c, Env{a, h, fs}, t, pf)
+      scorch.lit(lit(fs, c, t), hold, Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold, prize}, x, y, d, lo, hi, len, due, step, none(), swing, wait, 1, hp}, left, c, Env{a, h, fs}, t, pf)
 
 # The flame may have been spent by another mob a moment ago.
 def burn_of(m: Mob) -> U32:
@@ -631,10 +631,10 @@ def gain(ms: List<&2, Mob>) -> U32:
   match ms:
     case Nil{}:
       0
-    case Con{Mob{Breed{_, _, _, _, _, +max, _, worth, _}, _, _, _, _, _, _, _, _, _, _, _, _, hp}, rest}:
+    case Con{Mob{Breed{_, _, _, _, _, +max, _, worth, _, _}, _, _, _, _, _, _, _, _, _, _, _, _, hp}, rest}:
       ((max - hp : U32) * worth / max + gain(rest) : U32)
 
 def max_of(k: Breed) -> U32:
   match k:
-    case Breed{_, _, _, _, _, max, _, _, _}:
+    case Breed{_, _, _, _, _, max, _, _, _, _}:
       max
