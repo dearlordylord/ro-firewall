@@ -3,8 +3,11 @@
 export const NEVER=4294967295;
 const mix=x=>{x=Math.imul(x,2654435761)>>>0;const y=Math.imul((x^(x>>>15))>>>0,2246822519)>>>0,z=Math.imul((y^(y>>>13))>>>0,3266489917)>>>0;return(z^(z>>>16))>>>0};
 const nums=s=>s.trim().split(/ +/).map(Number);
-// [samples, how many stay]: every round looks harder at fewer moves
-const ROUNDS=[[2,256],[4,64],[8,16],[16,1]],AGAIN=[[8,16],[16,1]];
+// How hard to think. first, again: rounds of [samples, how many stay], each looks harder at fewer moves;
+// again is for a quiet moment, hold ms after a full look at most,
+// over the top moves of that look, and every quiet ms at least.
+export const LIGHT={first:[[1,48],[3,12],[8,1]],again:[[2,6],[6,1]],hold:1500,top:16,quiet:500};
+export const FULL={first:[[2,256],[4,64],[8,16],[16,1]],again:[[8,16],[16,1]],hold:1000};
 
 export const MAGE=c=>[c&31,c>>5,0,0,0,NEVER,0,NEVER,0,0,6000,800];
 export const mob=(kind,prize,x,y)=>[...kind.slice(0,9),prize,x,y,0,0,0,0,NEVER,0,NEVER,0,0,0,kind[5]];
@@ -16,7 +19,7 @@ export const read=a=>{const h=a.slice(3,15);let i=21;const fs=[],ms=[];
 
 // scene: {rows, mage: cell, mobs: [numbers]}; net: [base, jitter, percent, spike]; ask(text) -> lines
 export class Hunt{
-  constructor(scene,net,seed,ask){const r=mix(seed);Object.assign(this,{rows:scene.rows,net:net.join(' '),seed,ask,frames:[],shots:[],views:[],over:false,stopped:false,now:0,view:0,next:0,busy:0});
+  constructor(scene,net,seed,ask,effort=FULL){const r=mix(seed);Object.assign(this,{effort,rows:scene.rows,net:net.join(' '),seed,ask,frames:[],shots:[],views:[],over:false,stopped:false,now:0,view:0,next:0,busy:0});
     this.state=[0,r%100,(r>>>8)%100,...MAGE(scene.mage),NEVER,0,NEVER,0,NEVER,0,0,scene.mobs.length,...scene.mobs.flat()];this.frames.push(read(this.state))}
   get ready(){return this.over?Infinity:this.frames.length?this.now-1200:0}
   async step(){
@@ -32,17 +35,18 @@ export class Hunt{
     const t0=performance.now(),seed=(mix((this.seed+now*7)>>>0)+5)>>>0,state=this.state.join(' ');
     // While the mage stands and nothing new has happened, the best moves of the last full look are enough for a second.
     const w=read(this.state),mark=[w.h.x,w.h.y,w.h.hp,w.h.sp,...w.ms.map(m=>m.awake+(m.hp?2:0)),...w.fs.map(q=>q.n?1:0)].join();
-    const again=this.top&&mark===this.mark&&now-this.full<1000;
+    const again=this.top&&mark===this.mark&&now-this.full<this.effort.hold;
     let left=again?this.top.map(c=>({...c,sum:0})):nums((await this.ask(`2 ${r} ${state}`))[0]).map((i,rank)=>({i,rank,sum:0}));
     if(!again){this.full=now;this.mark=mark}
-    const rounds=again?AGAIN:ROUNDS;
+    const rounds=again?this.effort.again:this.effort.first;
     for(let k=0;k<rounds.length;k++){const[n,keep]=rounds[k],parts=[],size=Math.max(1,Math.ceil(Math.min(12,left.length/16)));
       for(let i=0;i<left.length;i+=size)parts.push(left.slice(i,i+size));
       await Promise.all(parts.map(async p=>{const a=nums((await this.ask(`3 ${n} ${now} ${(seed+7919+k*1000)>>>0} ${this.net} ${p.length} ${p.map(c=>c.i).join(' ')} ${r} ${state}`))[0]);p.forEach((c,i)=>c.sum+=a[i])}));
       if(this.stopped)return;
-      left.sort((a,b)=>b.sum-a.sum||a.rank-b.rank);if(!again&&k===1)this.top=left.slice(0,64);left=left.slice(0,keep)}
+      left.sort((a,b)=>b.sum-a.sum||a.rank-b.rank);if(!again&&k===0)this.top=left.slice(0,this.effort.top||64);left=left.slice(0,keep)}
     const best=left[0],a=nums((await this.ask(`4 ${best.i} ${now} ${seed} ${this.net} ${r} ${state}`))[0]);
-    this.next=a[0];this.state=a.slice(1);const m=read(this.state).mail;
-    if(m[0]===NEVER&&m[2]===NEVER)this.calm=(this.calm||0)+1;else{this.calm=0;this.shots.push({now,mail:m})}
+    this.state=a.slice(1);const m=read(this.state).mail;
+    const waits=m[0]===NEVER&&m[2]===NEVER;this.next=again&&waits?Math.max(a[0],now+(this.effort.quiet||0)):a[0];
+    if(waits)this.calm=(this.calm||0)+1;else{this.calm=0;this.shots.push({now,mail:m})}
     this.busy+=performance.now()-t0}
 }

@@ -6,7 +6,7 @@ usage: scenes.py RATHENA_DIR map:count ... > src/scenes.bend
 
 Everything about a mob comes from the database: speed, reach, attacks, element. MATK is the mage's.
 """
-import base64, json, random, re, struct, sys, zlib
+import base64, json, os, random, re, struct, sys, zlib
 from pathlib import Path
 
 MATK, HOLD_FIRE = 700, {"Undead", "Fire"}
@@ -139,7 +139,7 @@ if sys.argv[2] == "--live":
     live(sys.argv[3:])
     sys.exit()
 
-rng = random.Random(7)
+rng = random.Random(int(os.environ.get("SCENE_SEED", 7)))
 print("import Base\nimport ./hunt.bend as H\n\n# Made by tools/scenes.py from rAthena maps, spawns and mob data. Do not edit.")
 print("type Scene is Data:\n  Scene{rows: List<&2, U32>, hero: U32, ms: List<&2, H.Mob>}\n")
 print("def mob(+k: H.Breed, x: U32, y: U32) -> H.Mob:\n  H.Mob{k, x, y, 0, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 0, H.max_of(k)}\n")

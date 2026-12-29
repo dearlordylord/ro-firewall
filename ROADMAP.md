@@ -15,7 +15,7 @@ Rules for the work:
 - [x] The mob burns, still strikes, then flies back.
 
 - [x] An agent for real maps: search over the next move with the rule playing on. Hunts Stings, leaves sleeping Gargoyles alone, pays for every cast.
-- [x] Live in the browser: random situations, own placement of mobs, ping; the Bend core as WebAssembly on several threads, faster than the game.
+- [x] Live in the browser: the Bend core as WebAssembly on several threads. A wall of fights against Stings that start by themselves, as many as the machine can take.
 
 ## Left over from the agent for real maps
 - [x] A fixed rule that can hunt one mob. On open ground it kills a Sting 16 times of 16 unhurt, a Cramp always but gets bitten, and always dies to a Gargoyle.

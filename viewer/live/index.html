@@ -1,110 +1,113 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
-<title>Fire Wall вживую</title>
-<meta name="claude:search" content="Живая симуляция мага с Fire Wall на настоящих картах Ragnarok Online. Нажимаешь «Новая ситуация», на карте появляются случайные мобы, и искусственный интеллект играет за мага прямо в браузере. Можно выбрать карту, число мобов и пинг, расставить мобов самому. Вид сверху на клетки подземелья, огонь и мобы.">
+<title>Маги против стингов</title>
+<meta name="claude:search" content="Стена из множества одновременных боёв: маги с Fire Wall против стингов из Ragnarok Online. Каждым магом играет искусственный интеллект прямо в браузере, бои начинаются сами, их столько, сколько тянет компьютер. Победа мигает зелёным, отказ от боя жёлтым, гибель красным. Вид сверху на клетки канализации.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{margin:0;background:#16232b;color:#eef4f2;font:16px/1.4 Rubik,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
-header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:0 20px;align-items:baseline;background:#1f323c}
-h1{font-size:clamp(19px,3vw,26px);line-height:1.2;margin:0;font-weight:700}
-#now{margin:0;flex:1 1 240px;min-height:1.4em}
-#score{font-weight:700;font-variant-numeric:tabular-nums}
+body{background:#0e171c;color:#eef4f2;font:15px/1.3 Rubik,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;padding:7px 12px;background:#1f323c;font-variant-numeric:tabular-nums}
+h1{font-size:17px}
+b{font-weight:700}
+.win{color:#6fe08a}.pass{color:#ffd35c}.loss{color:#ff7b7b}
 #stage{position:relative}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
-#think{position:absolute;right:12px;top:10px;font-size:14px;background:#16232bcc;padding:4px 10px;border-radius:6px;font-variant-numeric:tabular-nums}
-footer{background:#1f323c;padding:10px 16px 12px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:end}
-button,select{font:inherit;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #4a6976;background:#2b4551;color:inherit;cursor:pointer;max-width:100%}
-button:disabled{opacity:.5;cursor:default}
-#new{background:#ff7a2f;border-color:#ff7a2f;color:#2a0f00;font-weight:700}
-button[aria-pressed=true]{background:#eef4f2;color:#16232b;border-color:#eef4f2}
-label{display:grid;gap:2px;font-size:13px;color:#b9ccd0}
-label select{font-size:16px;color:#eef4f2;padding:0 8px}
-:focus-visible{outline:3px solid #ffd35c;outline-offset:2px}
-[hidden]{display:none!important}
-@media(max-width:600px){footer{gap:6px;padding:8px 10px}button,select{padding:0 10px}label{flex:1 1 30%}label select{width:100%}}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 </style></head><body>
-<header><h1>Fire Wall вживую</h1><p id="now">Готовлю агента…</p><span id="score"></span></header>
-<div id="stage"><canvas id="c"></canvas><div id="think" hidden></div></div>
-<footer>
-<button id="new" disabled>Новая ситуация</button><button id="play" disabled>Пауза</button><button id="again" disabled>Повторить</button><button id="edit" aria-pressed="false" disabled>Расставить самому</button>
-<label id="kindbox" hidden>Кого ставить<select id="kind"></select></label>
-<label>Карта<select id="map"><option value="">Любая</option></select></label>
-<label>Мобов<select id="count"><option value="0">Как в игре</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option></select></label>
-<label>Пинг<select id="ping"><option value="20 10 0 0">50 мс</option><option value="60 80 5 300" selected>200 мс</option><option value="100 150 5 400">350 мс, скачки</option></select></label>
-<label>Скорость<select id="speed"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
-</footer>
+<header><h1>Маги против стингов</h1><span id="count">Готовлю агентов…</span><span class="win">Победы <b id="win">0</b></span><span class="pass">Не связались <b id="pass">0</b></span><span class="loss">Погибли <b id="loss">0</b></span></header>
+<div id="stage"><canvas id="c"></canvas></div>
 <script type="module">
-import{Hunt,NEVER}from'./engine.js';
-import{MAPS,KINDS}from'./data.js';
-import{place,numbers,open}from'./scene.js';
-const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d');
-const PLACE={gl_sew02:'Канализация F2',gl_sew03:'Канализация F3',gl_sew04:'Канализация F4',gl_knt01:'Рыцарский зал ГХ',gl_chyard:'Кладбище ГХ',gl_prison:'Тюрьма ГХ',in_sphinx3:'Сфинкс F3',moc_pryd03:'Пирамиды F3',pay_dun02:'Пайон F2',orcsdun01:'Орки F1',mjo_dun02:'Мьёльнир F2'};
-const KIND={1207:['Стинг','#b98a4e'],1253:['Гаргулья','#8d99a6'],1209:['Крамп','#8fae3f'],1163:['Рейдрик','#4d5fae'],1276:['Рейдрик-лучник','#6d7fd0'],1132:['Халицбург','#c9b458'],1219:['Рыцарь бездны','#7d3f8f'],1195:['Райдворд','#a8573f'],1192:['Рейф','#6fb6b0'],1036:['Гуль','#7f9a6a'],1117:['Злой друид','#b46a8e'],1015:['Зомби','#8c8f62'],1191:['Мимик','#b5793a'],1026:['Мунак','#b8433f'],1188:['Бонгун','#4a63a8'],1206:['Анолиан','#3f9a86'],1111:['Дрейнлиар','#a03f4f'],1035:['Хантер-флай','#5f8f3a'],1197:['Зомби-узник','#77805a'],1201:['Рибио','#c07a9a'],1257:['Инджастис','#8a5a3a'],1140:['Мардук','#c98f3a'],1146:['Матир','#4a4a55'],1154:['Пасана','#c8623a'],1041:['Мумия','#cbbf98'],1016:['Лучник-скелет','#d6d2bf'],1028:['Скелет-солдат','#c9c4ad'],1180:['Найнтейл','#d9a23f'],1005:['Фамилиар','#7a5a78'],1152:['Орк-скелет','#a9b08a'],1153:['Орк-зомби','#6f8a4f'],1169:['Скелет-рабочий','#bcae8a'],1186:['Большой виспер','#dfe7ea']};
-const who=m=>KIND[m.id]||[KINDS[m.id].name,'#999'];
-const at=x=>{let a=0,b=f.frames.length-1;while(a<b){const m=(a+b+1)>>1;f.frames[m].t<=x?a=m:b=m-1}return a};
-const glide=(x,get,mob)=>{const i=at(x),s=get(f.frames[i]);let px=s.x,py=s.y;
- if(s.due<NEVER){let j=i+1;while(j<f.frames.length&&f.frames[j].t<s.due)j++;const n=f.frames[j]&&get(f.frames[j]);if(n&&f.frames[j].t===s.due&&Math.abs(n.x-px)<2&&Math.abs(n.y-py)<2){const k=Math.min(1,Math.max(0,1-(s.due-x)/(s.step||150)));px+=(n.x-px)*k;py+=(n.y-py)*k}}
- if(mob)for(let k=i;k>0&&x-f.frames[k].t<130;k--){const a=get(f.frames[k-1]),b=get(f.frames[k]);if(b.hp<a.hp){const q=(x-f.frames[k].t)/130;return[a.x+(b.x-a.x)*q,a.y+(b.y-a.y)*q,1]}}
- return[px,py,0]};
-const flame=(x,y,z,k,p)=>{const h=z*(.5+.7*k)*(1+.08*Math.sin(p));for(const[a,b,col]of[[1,1,'#ff5a1f'],[.68,.7,'#ff9d2e'],[.36,.42,'#ffe27a']]){g.fillStyle=col;const w=z*.42*a,H=h*b;g.beginPath();g.moveTo(x-w,y);g.bezierCurveTo(x-w*1.1,y-H*.5,x-w*.2,y-H*.55,x+Math.sin(p*1.3)*z*.06,y-H);g.bezierCurveTo(x+w*.3,y-H*.55,x+w*1.1,y-H*.5,x+w,y);g.closePath();g.fill()}};
+import{Hunt,read,LIGHT,NEVER}from'./engine.js';
+import{place,numbers}from'./scene.js';
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),STING=1207,NET=[60,80,5,300],BLINK=1500;
+const COLOR={win:'111,224,138',pass:'255,211,92',loss:'255,70,70'};
+const boards=[],pool=[],queue=[],prizes=new Map(),total={win:0,pass:0,loss:0};
+// The fight that is closest to running dry is thought about first.
+const pump=()=>{for(const w of pool)if(!w.job&&queue.length){let k=0;for(let i=1;i<queue.length;i++)if(queue[i].lead()<queue[k].lead())k=i;w.job=queue.splice(k,1)[0];w.postMessage(w.job.q)}};
+const asker=lead=>q=>new Promise(r=>{queue.push({q,r,lead});pump()});
+
+class Board{
+  constructor(){this.hunt=null;this.next=null;this.t=0;this.done=0;this.starved=0;this.closed=false;this.warm=false;this.think()}
+  // How far this fight is thought out ahead of the picture. A new board waits its turn behind the running ones.
+  lead(h){const l=h.frames.at(-1).t;return h===this.hunt?l-this.t+(this.warm?0:2500):1e6+l}
+  async make(){const s=place('gl_sew03',0,STING);let h=null;const ask=asker(()=>h?this.lead(h):this.hunt?1e6:2500);
+    h=new Hunt(await numbers(s,NET,ask,prizes),NET,Math.floor(Math.random()*1e9),ask,LIGHT);h.floor=null;return h}
+  // Think ahead in this fight, and when it is thought through, in the next one.
+  async think(){while(!this.closed){
+    if(!this.hunt){this.hunt=await this.make();this.t=0;continue}
+    const h=!this.hunt.over?this.hunt:this.next??(this.next=await this.make());
+    if(h.over||this.lead(h)>(h===this.hunt?9000:1e6+4000))await new Promise(r=>setTimeout(r,60));else await h.step()}}
+  result(){const e=read(this.hunt.state);return!e.h.hp?'loss':e.ms.every(m=>!m.hp)?'win':'pass'}
+  play(dt){const h=this.hunt;if(!h)return;
+    if(this.done){this.done+=dt;if(this.done>BLINK&&this.next){this.hunt=this.next;this.next=null;this.t=0;this.done=0}return}
+    const last=h.frames.at(-1).t,edge=h.over?last:last-700;
+    if(!this.warm){if(h.over||last>3000)this.warm=true;else return}
+    if(this.t+dt<=edge)this.t+=dt;else{this.t=Math.max(this.t,edge);if(h.over){this.done=1;const r=this.end=this.result();total[r]++;$(r).textContent=total[r]}else this.starved+=dt}}
+}
+
+// --- drawing ---
+const at=(f,x)=>{let a=0,b=f.length-1;while(a<b){const m=(a+b+1)>>1;f[m].t<=x?a=m:b=m-1}return a};
+const glide=(f,i,x,get,mob)=>{const s=get(f[i]);let px=s.x,py=s.y;
+  if(s.due<NEVER){let j=i+1;while(j<f.length&&f[j].t<s.due)j++;const n=f[j]&&get(f[j]);if(n&&f[j].t===s.due&&Math.abs(n.x-px)<2&&Math.abs(n.y-py)<2){const k=Math.min(1,Math.max(0,1-(s.due-x)/(s.step||150)));px+=(n.x-px)*k;py+=(n.y-py)*k}}
+  if(mob)for(let k=i;k>0&&x-f[k].t<130;k--){const a=get(f[k-1]),b=get(f[k]);if(b.hp<a.hp){const q=(x-f[k].t)/130;return[a.x+(b.x-a.x)*q,a.y+(b.y-a.y)*q,1]}}
+  return[px,py,0]};
+const flame=(x,y,z,k,p)=>{const h=z*(.5+.7*k)*(1+.08*Math.sin(p));for(const[a,b,col]of[[1,1,'#ff5a1f'],[.68,.7,'#ff9d2e'],[.36,.42,'#ffe27a']]){g.fillStyle=col;const w=z*.42*a,H=h*b;g.beginPath();g.moveTo(x-w,y);g.bezierCurveTo(x-w*1.1,y-H*.5,x-w*.2,y-H*.55,x+Math.sin(p*1.3)*z*.06,y-H);g.bezierCurveTo(x+w*.3,y-H*.55,x+w*1.1,y-H*.5,x+w,y);g.fill()}};
 const shade=(x,y,r)=>{g.fillStyle='rgba(8,18,24,.45)';g.beginPath();g.ellipse(x,y,r,r*.42,0,0,7);g.fill()};
-const bar=(x,y,w,k,col)=>{g.fillStyle='#0c161c';g.fillRect(x-w/2-1,y-1,w+2,6);g.fillStyle=col;g.fillRect(x-w/2,y,w*k,4)};
-const mage=(x,y,z,cast)=>{shade(x,y+z*.32,z*.4);if(cast>0){g.strokeStyle='#ffd35c';g.lineWidth=3;g.beginPath();g.arc(x,y+z*.1,z*.8,-1.57,-1.57+6.283*cast);g.stroke()}
- g.fillStyle='#e9edf7';g.beginPath();g.moveTo(x-z*.34,y+z*.34);g.quadraticCurveTo(x,y-z*.6,x+z*.34,y+z*.34);g.fill();g.fillStyle='#f3cfa7';g.beginPath();g.arc(x,y-z*.22,z*.19,0,7);g.fill();g.fillStyle='#3558c8';g.beginPath();g.moveTo(x-z*.36,y-z*.28);g.lineTo(x+z*.1,y-z*.9);g.lineTo(x+z*.36,y-z*.28);g.fill()};
-const mob=(m,x,y,z,hurt)=>{shade(x,y+z*.32,z*.44);g.fillStyle=hurt?'#fff':who(m)[1];
- if(m.id===1253||m.id===1192){g.beginPath();g.moveTo(x,y);g.lineTo(x-z*.75,y-z*.5);g.lineTo(x-z*.4,y+z*.15);g.moveTo(x,y);g.lineTo(x+z*.75,y-z*.5);g.lineTo(x+z*.4,y+z*.15);g.fill()}
- g.beginPath();g.moveTo(x-z*.42,y+z*.34);g.bezierCurveTo(x-z*.5,y-z*.6,x+z*.5,y-z*.6,x+z*.42,y+z*.34);g.closePath();g.fill();
- if(m.id===1207){g.beginPath();for(const q of[-.24,-.08,.08,.24])g.roundRect(x+q*z-z*.06,y-z*.72,z*.12,z*.5,z*.06);g.fill()}
- g.fillStyle=hurt?'#333':'#14100c';for(const q of[-.14,.14]){g.beginPath();g.arc(x+q*z,y-z*.04,z*.07,0,7);g.fill()}};
-let f=null,scene=null,t=0,last=0,going=true,editing=false,run=0,shown=null;
-const pool=[],queue=[],prizes=new Map();
-const pump=()=>{for(const w of pool)if(!w.job&&queue.length){w.job=queue.shift();w.postMessage(w.job.q)}};
-const ask=q=>new Promise(r=>{queue.push({q,r});pump()});
-const net=()=>$('ping').value.split(' ').map(Number);
-const view=()=>{const W=c.clientWidth,H=c.clientHeight,h=f?glide(t,q=>q.h):[15,15],z=Math.max(Math.min(W,H)/31,Math.min(20,W/19)),lim=(p,L)=>L>=31*z?15.5:Math.min(31-L/2/z,Math.max(L/2/z,p)),cx=lim(h[0],W),cy=lim(h[1],H);return{W,H,h,z,X:x=>W/2+(x-cx)*z,Y:y=>H/2-(y-cy)*z,cell:(px,py)=>[Math.round((px-W/2)/z+cx),Math.round((H/2-py)/z+cy)]}};
-const label=(s,x,y,z)=>{g.font=`500 ${Math.max(13,z*.55)}px Rubik,sans-serif`;g.textAlign='center';g.lineWidth=3;g.strokeStyle='#16232b';g.strokeText(s,x,y);g.fillStyle='#fff';g.fillText(s,x,y)};
-const draw=()=>{const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}g.setTransform(d,0,0,d,0,0);g.fillStyle='#16232b';g.fillRect(0,0,W,H);if(!f)return;
- const{h,z,X,Y}=view(),s=f.frames[at(t)],rows=scene.rows;
- for(let y=1;y<31;y++)for(let x=1;x<31;x++){if((rows[y]>>>x)&1)continue;g.fillStyle=(x+y)&1?'#5d7a80':'#648388';g.fillRect(X(x)-z/2,Y(y)-z/2,z+.6,z+.6);if((rows[y+1]>>>x)&1){g.fillStyle='#33505b';g.fillRect(X(x)-z/2,Y(y)-z/2,z+.6,z*.34)}}
- const seen=f.views[Math.min(f.views.length-1,Math.floor(t/50))]??t,live=s.fs.filter(q=>q.n>0&&q.until>t);
- for(const q of s.fs)if(q.until>t){g.fillStyle='rgba(50,22,8,.6)';g.fillRect(X(q.x)-z/2,Y(q.y)-z/2,z,z)}
- const shot=f.shots.filter(q=>q.now<=t).at(-1);if(shot){g.lineWidth=2;g.setLineDash([5,4]);for(const[k,col]of[[0,'#cfeaff'],[2,'#ffb36b'],[4,'#cfeaff']]){const a=shot.mail[k],x=shot.mail[k+1]&31,y=shot.mail[k+1]>>5;if(a<NEVER&&t<a+400&&!((rows[y]>>>x)&1)){g.strokeStyle=col;g.strokeRect(X(x)-z*.45,Y(y)-z*.45,z*.9,z*.9)}}g.setLineDash([])}
- const items=[[h[1],()=>{mage(X(h[0]),Y(h[1]),z,s.h.cast<NEVER?Math.max(.02,1-(s.h.cast-t)/650):0);bar(X(h[0]),Y(h[1])+z*.55,z*1.3,s.h.hp/6000,'#6fdc7a')}]];
- live.forEach((q,i)=>items.push([q.y-.1,()=>flame(X(q.x),Y(q.y)+z*.42,z,q.n/12,t/90+i*2)]));
- s.ms.forEach((m,i)=>{if(m.hp<=0){items.push([99,()=>{g.fillStyle='rgba(20,14,10,.6)';g.beginPath();g.ellipse(X(m.x),Y(m.y),z*.45,z*.2,0,0,7);g.fill()}]);return}
-  const p=glide(t,q=>q.ms[i],1),o=glide(seen,q=>q.ms[i],1);if(m.awake&&Math.hypot(p[0]-o[0],p[1]-o[1])>.8){g.globalAlpha=.35;mob(m,X(o[0]),Y(o[1]),z,0);g.globalAlpha=1}
-  items.push([p[1],()=>{g.globalAlpha=m.awake?1:.8;mob(m,X(p[0]),Y(p[1]),z,p[2]);g.globalAlpha=1;bar(X(p[0]),Y(p[1])-z*.95,z*1.1,m.hp/m.max,'#ff5b5b');label(m.awake?who(m)[0]:who(m)[0]+' спит',X(p[0]),Y(p[1])-z*1.15,z)}])});
- items.sort((a,b)=>b[0]-a[0]).forEach(q=>q[1]());
- const dead=s.ms.filter(m=>m.hp<=0).length,awake=s.ms.some(m=>m.hp>0&&m.awake),done=f.over&&t>=f.frames.at(-1).t;
- $('score').textContent=editing?'':`Убито ${dead} из ${s.ms.length} · здоровье ${s.h.hp} · SP ${s.h.sp} · FW ${(800-s.h.sp)/40}`;
- $('now').textContent=editing?'Нажми на пол, чтобы поставить моба, на моба, чтобы убрать.':s.h.hp<=0?'Маг погиб.':dead===s.ms.length?'Все убиты.':done?(awake?'Время вышло.':(dead?'Агент решил больше никого не трогать.':'Агент решил не связываться. Нажми «Новая ситуация».')):starved()?'Агент думает…':s.h.cast<NEVER?'Кастует FW.':s.h.len?'Идёт на новое место.':awake?(live.length?'Моб бьётся об FW, маг ждёт.':'Мобы идут, маг готовится.'):'Мобы ещё не заметили мага.';
-};
-const edge=()=>f.over?f.frames.at(-1).t:Math.max(0,f.frames.at(-1).t-700),starved=()=>!f.over&&t>=edge()&&!editing;
-const tick=n=>{if(f&&going&&!editing){t=Math.min(edge(),t+Math.min(60,n-last)*$('speed').value)}last=n;draw();if(f&&!editing){$('think').hidden=f.over;const lead=Math.max(0,(f.frames.at(-1).t-t)/1000);$('think').textContent=`Агент на ${pool.length} потоках, просчитано вперёд ${lead.toFixed(1).replace('.',',')} с`}else $('think').hidden=true;requestAnimationFrame(tick)};
-const buttons=()=>{$('play').textContent=editing?'Старт':going?'Пауза':'Пуск';$('edit').setAttribute('aria-pressed',editing);$('kindbox').hidden=!editing};
-// Play one hunt ahead of the picture; a newer one makes this one stop.
-const start=async()=>{const me=++run;if(f)f.stopped=true;editing=false;going=true;queue.length=0;buttons();
-  const n=net(),s=await numbers(scene,n,ask,prizes);if(me!==run)return;
-  const h=new Hunt(s,n,Math.floor(Math.random()*1e9),ask);f=h;t=0;
-  while(!h.over&&me===run){if(h.frames.at(-1).t-t>8000)await new Promise(r=>setTimeout(r,100));else await h.step()}};
-// While placing mobs the board is a hunt that never starts.
-const still=()=>{f={frames:[{t:0,h:{x:scene.mage&31,y:scene.mage>>5,len:0,due:NEVER,step:0,cast:NEVER,tc:0,hp:6000,sp:800},fs:[],ms:scene.mobs.map(q=>({id:q.id,x:q.x,y:q.y,due:NEVER,step:0,awake:0,hp:1,max:1}))}],shots:[],views:[0],over:false};t=0};
-const kinds=()=>{const m=MAPS.find(q=>q.name===scene.map);$('kind').innerHTML=Object.keys(m.spawns).map(i=>`<option value="${i}">${who({id:i})[0]}</option>`).join('')};
-const fresh=()=>{scene=place($('map').value,+$('count').value);kinds();start()};
-$('new').onclick=fresh;$('again').onclick=()=>{if(scene.mobs.length)start()};
-$('play').onclick=()=>{if(editing){if(scene.mobs.length)start();return}if(f.over&&t>=f.frames.at(-1).t)t=0,going=true;else going=!going;buttons()};
-$('edit').onclick=()=>{if(editing){if(scene.mobs.length)start();return}run++;f.stopped=true;editing=true;still();buttons()};
-$('map').onchange=$('count').onchange=fresh;$('ping').onchange=()=>{if(!editing&&scene.mobs.length)start()};
-c.onclick=e=>{if(!editing)return;const r=c.getBoundingClientRect(),[x,y]=view().cell(e.clientX-r.left,e.clientY-r.top),i=scene.mobs.findIndex(q=>Math.abs(q.x-x)<=.5&&Math.abs(q.y-y)<=.5);
-  if(i>=0)scene.mobs.splice(i,1);else if(open(scene.rows,x,y)&&y*32+x!==scene.mage&&scene.mobs.length<8)scene.mobs.push({id:+$('kind').value,x,y});still()};
-$('map').innerHTML+=MAPS.map(m=>`<option value="${m.name}">${PLACE[m.name]}</option>`).join('');
+const bar=(x,y,w,k,col)=>{g.fillStyle='#0c161c';g.fillRect(x-w/2-1,y-1,w+2,5);g.fillStyle=col;g.fillRect(x-w/2,y,w*k,3)};
+const mage=(x,y,z,cast)=>{shade(x,y+z*.32,z*.4);if(cast>0){g.strokeStyle='#ffd35c';g.lineWidth=Math.max(2,z*.12);g.beginPath();g.arc(x,y+z*.1,z*.85,-1.57,-1.57+6.283*cast);g.stroke()}
+  g.fillStyle='#e9edf7';g.beginPath();g.moveTo(x-z*.36,y+z*.36);g.quadraticCurveTo(x,y-z*.6,x+z*.36,y+z*.36);g.fill();g.fillStyle='#f3cfa7';g.beginPath();g.arc(x,y-z*.22,z*.19,0,7);g.fill();g.fillStyle='#3558c8';g.beginPath();g.moveTo(x-z*.38,y-z*.28);g.lineTo(x+z*.1,y-z*.95);g.lineTo(x+z*.38,y-z*.28);g.fill()};
+const sting=(x,y,z,hurt,awake)=>{shade(x,y+z*.32,z*.44);g.globalAlpha=awake?1:.7;g.fillStyle=hurt?'#fff':'#c79752';g.beginPath();g.moveTo(x-z*.42,y+z*.34);g.bezierCurveTo(x-z*.5,y-z*.6,x+z*.5,y-z*.6,x+z*.42,y+z*.34);for(const q of[-.24,-.08,.08,.24])g.rect(x+q*z-z*.06,y-z*.72,z*.12,z*.5);g.fill();
+  g.fillStyle='#14100c';for(const q of[-.14,.14]){g.beginPath();g.arc(x+q*z,y-z*.04,z*.08,0,7);g.fill()}g.globalAlpha=1};
+// The floor is drawn once per fight and size.
+const floor=(h,z)=>{if(h.floor?.z===z)return h.floor;const k=document.createElement('canvas');k.width=k.height=Math.ceil(32*z);const q=k.getContext('2d');q.fillStyle='#16232b';q.fillRect(0,0,k.width,k.height);
+  for(let y=1;y<31;y++)for(let x=1;x<31;x++){if((h.rows[y]>>>x)&1)continue;q.fillStyle=(x+y)&1?'#5d7a80':'#648388';q.fillRect(x*z,(31-y)*z,z+.6,z+.6);if((h.rows[y+1]>>>x)&1){q.fillStyle='#33505b';q.fillRect(x*z,(31-y)*z,z+.6,z*.34)}}
+  k.z=z;return h.floor=k};
+const VIEW=17; // cells across the shorter side
+const paint=(b,x0,y0,W,H,dpr)=>{g.save();g.beginPath();g.rect(x0,y0,W,H);g.clip();g.fillStyle='#16232b';g.fillRect(x0,y0,W,H);const h=b.hunt;
+  if(h){const f=h.frames,t=b.t,i=at(f,t),s=f[i],z=Math.min(W,H)/VIEW,me=glide(f,i,t,q=>q.h),ms=s.ms.map((m,k)=>m.hp>0?glide(f,i,t,q=>q.ms[k],1):[m.x,m.y,0]);
+    // look at the mage and the nearest living sting together
+    let near=null,best=99;s.ms.forEach((m,k)=>{if(m.hp>0){const d=Math.hypot(ms[k][0]-me[0],ms[k][1]-me[1]);if(d<best){best=d;near=ms[k]}}});
+    const pull=near&&best<14?.5:0,tx=me[0]+(near?near[0]-me[0]:0)*pull,ty=me[1]+(near?near[1]-me[1]:0)*pull,lim=(p,L)=>L>=31*z?15.5:Math.min(31-L/2/z,Math.max(L/2/z,p));
+    const cam=h.cam??=[tx,ty];cam[0]+=(tx-cam[0])*.06;cam[1]+=(ty-cam[1])*.06;const cx=lim(cam[0],W),cy=lim(cam[1],H),X=x=>x0+W/2+(x-cx)*z,Y=y=>y0+H/2-(y-cy)*z;
+    const k=floor(h,Math.round(z*dpr*4)/4);g.drawImage(k,X(0)-z/2,Y(31)-z/2,32*z,32*z);
+    for(const q of s.fs)if(q.until>t){g.fillStyle='rgba(50,22,8,.6)';g.fillRect(X(q.x)-z/2,Y(q.y)-z/2,z,z)}
+    const items=[[me[1],()=>{mage(X(me[0]),Y(me[1]),z,s.h.cast<NEVER?Math.max(.02,1-(s.h.cast-t)/650):0);bar(X(me[0]),Y(me[1])+z*.55,z*1.3,s.h.hp/6000,'#6fdc7a')}]];
+    s.fs.forEach((q,j)=>{if(q.n>0&&q.until>t)items.push([q.y-.1,()=>flame(X(q.x),Y(q.y)+z*.42,z,q.n/12,t/90+j*2)])});
+    s.ms.forEach((m,j)=>items.push(m.hp>0?[ms[j][1],()=>{sting(X(ms[j][0]),Y(ms[j][1]),z,ms[j][2],m.awake);bar(X(ms[j][0]),Y(ms[j][1])-z*.95,z*1.1,m.hp/m.max,'#ff5b5b')}]:[99,()=>{g.fillStyle='rgba(20,14,10,.6)';g.beginPath();g.ellipse(X(m.x),Y(m.y),z*.45,z*.2,0,0,7);g.fill()}]));
+    items.sort((a,q)=>q[0]-a[0]).forEach(q=>q[1]());
+    if(b.done){const p=Math.min(1,b.done/BLINK),a=calm?.45:.62*Math.abs(Math.cos(p*Math.PI*3))*(1-p*.35),col=COLOR[b.end];g.fillStyle=`rgba(${col},${a})`;g.fillRect(x0,y0,W,H);g.strokeStyle=`rgb(${col})`;g.lineWidth=5;g.strokeRect(x0+2.5,y0+2.5,W-5,H-5)}}
+  g.restore()};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// --- how many fights ---
+// The columns and rows for n tiles: no holes if possible, tiles as square as possible.
+const grid=n=>{const W=c.clientWidth,H=c.clientHeight;let best=null;for(let k=1;k<=n;k++){const r=Math.ceil(n/k),bad=(k*r-n)*.5+Math.abs(Math.log(W/k/(H/r)));if(!best||bad<best.bad)best={k,r,bad}}return best};
+// Grid sizes without holes and with tiles near a square, up to the smallest tile that can still be read.
+const steps=()=>{const W=c.clientWidth,H=c.clientHeight,out=new Set();for(let r=1;r<40;r++)for(let k=1;k<60;k++){const a=W/k/(H/r);if(a>.72&&a<1.6&&Math.min(W/k,H/r)>=116)out.add(k*r)}return[...out].sort((a,b)=>a-b)};
+let sizes=[],level=0,slowFrames=0;
+const resize=n=>{while(boards.length<n)boards.push(new Board());while(boards.length>n)boards.pop().closed=true;$('count').textContent=`${n} ${n%10===1&&n%100!==11?'бой':n%10>1&&n%10<5&&(n%100<12||n%100>14)?'боя':'боёв'} сразу, агент на ${pool.length} потоках`};
+// Every second: grow while the running fights are thought out well ahead, shrink when they wait for the agents.
+const adapt=()=>{const on=boards.filter(b=>b.warm),starving=on.reduce((a,b)=>a+b.starved,0)/(Math.max(1,on.length)*1000);for(const b of boards)b.starved=0;
+  const leads=on.filter(b=>b.hunt&&!b.done).map(b=>b.hunt.over?9000:b.lead(b.hunt)).sort((a,b)=>a-b),low=leads[Math.floor(leads.length*.15)]??0;
+  dry=starving>.08||slowFrames>25?dry+1:0;slowFrames=0;if(settle-->0)return;
+  if(dry>=2&&level>0){lock=[level,performance.now()];level=Math.max(0,level-(dry>4?2:1));settle=3;resize(sizes[level])}
+  else if(!dry&&low>4000&&on.length===boards.length&&level<sizes.length-1&&(level+1<lock[0]||performance.now()-lock[1]>60000)){level++;settle=1;resize(sizes[level])}};
+let lock=[1e9,0],dry=0;
+let settle=3,last=0;
+const tick=n=>{const dt=Math.min(100,n-last);last=n;if(dt>40)slowFrames++;const d=Math.min(2,devicePixelRatio||1),W=c.clientWidth,H=c.clientHeight;
+  if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}g.setTransform(d,0,0,d,0,0);g.fillStyle='#0e171c';g.fillRect(0,0,W,H);
+  if(boards.length){const{k,r}=grid(boards.length),w=W/k,h=H/r;boards.forEach((b,i)=>{b.play(dt);paint(b,(i%k)*w+1,Math.floor(i/k)*h+1,w-2,h-2,d)})}
+  requestAnimationFrame(tick)};
 requestAnimationFrame(tick);
-const fail=m=>{$('now').textContent=m};
-const cores=Math.max(2,Math.min(8,(navigator.hardwareConcurrency||4)-1,matchMedia('(pointer:coarse)').matches?4:8));
-for(let i=0;i<cores;i++){const w=new Worker('./worker.js',{type:'module'});w.onerror=()=>{if(!pool.length)fail('Агент не запустился. Нужен свежий браузер: Chrome 112, Firefox 121, Safari 18.2 или новее.')};
-  w.onmessage=({data})=>{if(data==='ready'){pool.push(w);if(pool.length===1){for(const b of['new','play','again','edit'])$(b).disabled=false;fresh()}}else{const j=w.job;w.job=null;if(data[0]?.startsWith('ERR'))console.error(data[0],j.q.slice(0,80));j.r(data)}pump()}}
+const begin=()=>{sizes=steps();const n=pool.length;level=Math.max(0,sizes.findLastIndex(s=>s<=n));resize(sizes[level]);setInterval(()=>{if(!document.hidden)adapt()},1000)};
+addEventListener('resize',()=>{if(!boards.length)return;sizes=steps();level=Math.max(0,Math.min(sizes.length-1,sizes.findLastIndex(s=>s<=boards.length)));lock=[1e9,0];resize(sizes[level])});
+const cores=Math.max(2,Math.min(16,navigator.hardwareConcurrency||4,matchMedia('(pointer:coarse)').matches?4:16));
+let up=0;for(let i=0;i<cores;i++){const w=new Worker('./worker.js',{type:'module'});
+  w.onerror=()=>{if(!pool.length)$('count').textContent='Агенты не запустились. Нужен свежий браузер: Chrome 112, Firefox 121, Safari 18.2 или новее.'};
+  w.onmessage=({data})=>{if(data==='ready'){pool.push(w);if(++up===cores)begin()}else{const j=w.job;w.job=null;if(data[0]?.startsWith('ERR'))console.error(data[0]);j.r(data)}pump()}}
+globalThis.boardsDone=()=>boards.filter(b=>b.done>0&&b.done<500).map(b=>b.end).join();
+globalThis.wall=boards;
+globalThis.stats=()=>({boards:boards.length,level,lock:lock[0],queue:queue.length,total,lead:boards.map(b=>b.hunt?Math.round(b.lead(b.hunt)):-1)});
 </script></body></html>
