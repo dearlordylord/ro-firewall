@@ -1,14 +1,14 @@
 #!/bin/sh
-# usage: build.sh SECONDS SCENE...   Records hunts by the agent and by the rule for index.html.
+# usage: build.sh DIR SCENE...   Pack recorded hunts (DIR/SCENE.0.json, see tools/try.sh) for index.html.
+# The empty end after the last kill is cut off.
 set -e
+dir=$(cd "$1" && pwd); shift
 cd "$(dirname "$0")"
-mkdir -p ../../build/hunts
-bend trace.bend -o ../../build/hunt_trace
-seconds=$1; shift
-for s in "$@"; do for who in 0 1; do echo "$s $who"; done; done |
-  xargs -P ${JOBS:-4} -L 1 sh -c '../../build/hunt_trace "$0" '"$seconds"' "$1" +RTS --threads 1 > ../../build/hunts/$0.$1.json'
 node -e '
-const fs=require("fs"),places=[...fs.readFileSync("../../src/scenes.bend","utf8").matchAll(/^# (gl_\w+|\w+) at /gm)].map(m=>m[1]);
-const all=process.argv.slice(1).flatMap(s=>[0,1].map(w=>{const f=JSON.parse(fs.readFileSync(`../../build/hunts/${s}.${w}.json`));f.place=places[s];let last="";
- f.frames=f.frames.filter((x,i,a)=>{if(!Array.isArray(x))return false;const k=JSON.stringify(x.slice(1));const keep=k!==last||i>=a.length-2;last=k;return keep});return f}));
-fs.writeFileSync("hunts.js","window.HUNTS=[\n"+all.map(f=>JSON.stringify(f)).join(",\n")+"\n];\n")' "$@"
+const fs=require("fs"),[dir,...ids]=process.argv.slice(1);
+const alive=x=>{let n=0;for(let i=0;i+8<x[10].length;i+=9)n+=x[10][i+5]>0;return n};
+const all=ids.map(s=>{const f=JSON.parse(fs.readFileSync(`${dir}/${s}.0.json`));let fr=f.frames.filter(Array.isArray);
+ const left=alive(fr.at(-1)),end=fr.find(x=>alive(x)===left)[0]+2000;fr=fr.filter(x=>x[0]<=end);
+ let last="";f.frames=fr.filter((x,i,a)=>{const k=JSON.stringify(x.slice(1));const keep=k!==last||i>=a.length-1;last=k;return keep});
+ f.shots=f.shots.filter(x=>Array.isArray(x)&&x[0]<=end);f.views.length=Math.min(f.views.length,Math.ceil(end/50)+2);return f});
+fs.writeFileSync("hunts.js","window.HUNTS=[\n"+all.map(f=>JSON.stringify(f)).join(",\n")+"\n];\n")' "$dir" "$@"

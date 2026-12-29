@@ -25,7 +25,7 @@ def same_mob(m: D.Mob) -> H.Mob:
 def same_world(s: D.World, m: H.Mail) -> H.World:
   match s:
     case D.World{_, _, _, pf, pa, mob, _, _, _}:
-      H.World{0, pf, pa, H.Hero{16, 16, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000}, m, Nil{}, [same_mob(mob)]}
+      H.World{0, pf, pa, H.Hero{16, 16, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800}, m, Nil{}, [same_mob(mob)]}
 
 def cell(+d: U32, +n: U32) -> U32:
   W.at((16 + W.dx(d) * n : U32), (16 + W.dy(d) * n : U32))

@@ -16,7 +16,7 @@ type Mob is Data:
 
 # cast: when the running cast ends. tc: the cell it is aimed at. lock: no walking before.
 type Hero is Data:
-  Hero{x: U32, y: U32, lo: U32, hi: U32, len: U32, due: U32, step: U32, cast: U32, tc: U32, lock: U32, hp: U32}
+  Hero{x: U32, y: U32, lo: U32, hi: U32, len: U32, due: U32, step: U32, cast: U32, tc: U32, lock: U32, hp: U32, sp: U32}
 
 type Flame is Data:
   Flame{c: U32, n: U32, until: U32}
@@ -212,11 +212,11 @@ def choose(fuel: Nat, mode: U32, r: Array<U32> & U32, +i: U32, +gx: U32, gy: U32
 
 def chase(m: Mob, e: Env, t: U32) -> Duo:
   match m e:
-    case Mob{k, +x, +y, d, lo, hi, len, due, step, burn, swing, wait, awake, hp} Env{a, Hero{+px, +py, hlo, hhi, hlen, hdue, hstep, cast, tc, lock, hhp}, fs}:
+    case Mob{k, +x, +y, d, lo, hi, len, due, step, burn, swing, wait, awake, hp} Env{a, Hero{+px, +py, hlo, hhi, hlen, hdue, hstep, cast, tc, lock, hhp, sp}, fs}:
       gx = (px + W.side(x, px) - 1 : U32)
       +gy = (py + W.side(y, py) - 1 : U32)
       choose(40n, 0, a[W.rowslot(gy)], 0, gx, gy, px, py, Mob{k, x, y, d, lo, hi, len, due, step, burn, swing, wait, awake, hp},
-        Hero{px, py, hlo, hhi, hlen, hdue, hstep, cast, tc, lock, hhp}, fs, t)
+        Hero{px, py, hlo, hhi, hlen, hdue, hstep, cast, tc, lock, hhp, sp}, fs, t)
 
 def advance(m: Mob) -> Mob:
   match m:
@@ -237,8 +237,8 @@ def feel(m: Mob, fs: List<&2, Flame>, +t: U32, +pf: U32) -> Mob:
 
 def struck(h: Hero, bite: U32) -> Hero:
   match h:
-    case Hero{x, y, lo, hi, len, due, step, _, tc, lock, +hp}:
-      Hero{x, y, lo, hi, len, due, step, none(), tc, lock, (hp - U32.min(hp, bite) : U32)}
+    case Hero{x, y, lo, hi, len, due, step, _, tc, lock, +hp, sp}:
+      Hero{x, y, lo, hi, len, due, step, none(), tc, lock, (hp - U32.min(hp, bite) : U32), sp}
 
 # The mob stands still; if its attack is ready the mage is hit and loses the cast.
 def attack.go(ready: Bool, m: Mob, e: Env, t: U32) -> Duo:
@@ -287,8 +287,8 @@ def judged(r: Array<U32> & Bool, +m: Mob, h: Hero, fs: List<&2, Flame>, go: Bool
 
 def think.go(look: Bool, m: Mob, e: Env, x: U32, y: U32, go: Bool, t: U32) -> Duo:
   match look e:
-    case True{} Env{a, Hero{+px, +py, lo, hi, len, due, step, cast, tc, lock, hp}, fs}:
-      judged(clear_shot(a, x, y, px, py), m, Hero{px, py, lo, hi, len, due, step, cast, tc, lock, hp}, fs, go, t)
+    case True{} Env{a, Hero{+px, +py, lo, hi, len, due, step, cast, tc, lock, hp, sp}, fs}:
+      judged(clear_shot(a, x, y, px, py), m, Hero{px, py, lo, hi, len, due, step, cast, tc, lock, hp, sp}, fs, go, t)
     case False{} Env{a, h, fs}:
       judged((a, False{}), m, h, fs, go, t)
 
@@ -297,15 +297,15 @@ def think(on: Bool, m: Mob, e: Env, +t: U32) -> Duo:
   match on m e:
     case False{} m e:
       Duo{m, e}
-    case True{} Mob{Breed{id, speed, +range, delay, bite, max, burnt, worth, hold, prize}, +x, +y, d, lo, hi, len, +due, step, burn, swing, +wait, +awake, hp} Env{a, Hero{+px, +py, hlo, hhi, +hlen, hdue, hstep, cast, tc, lock, hhp}, fs}:
+    case True{} Mob{Breed{id, speed, +range, delay, bite, max, burnt, worth, hold, prize}, +x, +y, d, lo, hi, len, +due, step, burn, swing, +wait, +awake, hp} Env{a, Hero{+px, +py, hlo, hhi, +hlen, hdue, hstep, cast, tc, lock, hhp, sp}, fs}:
       far = dist(x, y, px, py)
       reach = A.pick(U32.is_eq(awake, 1), (range + U32.min(hlen, 1) : U32), 10)
       think.go((far <= reach : U32), Mob{Breed{id, speed, range, delay, bite, max, burnt, worth, hold, prize}, x, y, d, lo, hi, len, due, step, burn, swing, wait, awake, hp},
-        Env{a, Hero{px, py, hlo, hhi, hlen, hdue, hstep, cast, tc, lock, hhp}, fs}, x, y, U32.is_eq(due, none()) && (t >= wait : U32), t)
+        Env{a, Hero{px, py, hlo, hhi, hlen, hdue, hstep, cast, tc, lock, hhp, sp}, fs}, x, y, U32.is_eq(due, none()) && (t >= wait : U32), t)
 
 def close(m: Mob, h: Hero) -> Bool:
   match m h:
-    case Mob{_, x, y, _, _, _, _, _, _, _, _, _, _, _} Hero{px, py, _, _, _, _, _, _, _, _, _}:
+    case Mob{_, x, y, _, _, _, _, _, _, _, _, _, _, _} Hero{px, py, _, _, _, _, _, _, _, _, _, _}:
       (dist(x, y, px, py) <= 1 : U32)
 
 # 0: next to the mage, 1: re-plan one cell before the end, 2: next step.
@@ -408,15 +408,16 @@ def hp_of(m: Mob) -> U32:
     case Mob{_, _, _, _, _, _, _, _, _, _, _, _, _, hp}:
       hp
 
-def bury(m: Mob) -> Mob:
+# A dead mob keeps the time of its death in `wait`.
+def bury(m: Mob, t: U32) -> Mob:
   match m:
     case Mob{k, x, y, d, _, _, _, _, step, _, _, _, _, _}:
-      Mob{k, x, y, d, 0, 0, 0, none(), step, none(), none(), none(), 0, 0}
+      Mob{k, x, y, d, 0, 0, 0, none(), step, none(), none(), t, 0, 0}
 
 def after_fire.go(dead: Bool, ai: Bool, m: Mob, e: Env, t: U32) -> Duo:
   match dead:
     case True{}:
-      Duo{bury(m), e}
+      Duo{bury(m, t), e}
     case False{}:
       think(ai, m, e, t)
 
@@ -438,6 +439,10 @@ def turn(alive: Bool, +m: Mob, e: Env, ai: Bool, +t: U32, +pf: U32) -> Duo:
       after_walk(walk(U32.is_eq(due_of(m), t), m, e, t, pf), ai, t, pf)
 
 # --- the mage ---
+
+# SP for one Fire Wall, spent when the cast ends. SP does not come back during a hunt.
+def fw_cost() -> U32:
+  40
 
 def cast_time() -> U32:
   650
@@ -463,31 +468,31 @@ def cast_end(on: Bool, a: Array<U32>, s: World) -> Live:
   match on s:
     case False{} s:
       Live{a, s}
-    case True{} World{+t, pf, pa, Hero{+x, +y, lo, hi, len, due, step, _, +tc, _, hp}, m, fs, ms}:
+    case True{} World{+t, pf, pa, Hero{+x, +y, lo, hi, len, due, step, _, +tc, _, hp, +sp}, m, fs, ms}:
       +d = bearing(x, y, cx(tc), cy(tc))
       built(raise(count_of(d), 0, a[W.rowslot(cy(wall_cell(d, tc, 0)))], False{}, 0, d, tc, (t + 14000 : U32),
-        Hero{x, y, lo, hi, len, due, step, none(), tc, (t + 300 : U32), hp}, x, y, rake(fs, t)), t, pf, pa, m, ms)
+        Hero{x, y, lo, hi, len, due, step, none(), tc, (t + 300 : U32), hp, (sp - U32.min(sp, fw_cost()) : U32)}, x, y, rake(fs, t)), t, pf, pa, m, ms)
 
 def begin_cast(on: Bool, s: World) -> World:
   match on s:
     case False{} s:
       s
-    case True{} World{+t, pf, pa, Hero{x, y, lo, hi, len, due, step, +cast, tc, lock, hp}, Mail{at1, to1, at2, +to2, at3, to3}, +fs, ms}:
-      +free = U32.is_eq(cast, none()) && (walls(rake(fs, t), 0) < 3 : U32)
+    case True{} World{+t, pf, pa, Hero{x, y, lo, hi, len, due, step, +cast, tc, lock, hp, +sp}, Mail{at1, to1, at2, +to2, at3, to3}, +fs, ms}:
+      +free = U32.is_eq(cast, none()) && (walls(rake(fs, t), 0) < 3 : U32) && (sp >= fw_cost() : U32)
       World{t, pf, pa, Hero{x, y, A.pick(free, 0, lo), A.pick(free, 0, hi), A.pick(free, 0, len), A.pick(free, none(), due), step,
-        A.pick(free, (t + cast_time() : U32), cast), A.pick(free, to2, tc), lock, hp}, Mail{at1, to1, none(), to2, at3, to3}, fs, ms}
+        A.pick(free, (t + cast_time() : U32), cast), A.pick(free, to2, tc), lock, hp, sp}, Mail{at1, to1, none(), to2, at3, to3}, fs, ms}
 
 def hero_speed() -> U32:
   150
 
-def paced(x: U32, y: U32, +lo: U32, hi: U32, +len: U32, cast: U32, tc: U32, lock: U32, hp: U32, t: U32) -> Hero:
+def paced(x: U32, y: U32, +lo: U32, hi: U32, +len: U32, cast: U32, tc: U32, lock: U32, hp: U32, sp: U32, t: U32) -> Hero:
   +s = stride(lo, hero_speed())
-  Hero{x, y, lo, hi, len, A.pick(U32.is_eq(len, 0), none(), (t + s : U32)), s, cast, tc, lock, hp}
+  Hero{x, y, lo, hi, len, A.pick(U32.is_eq(len, 0), none(), (t + s : U32)), s, cast, tc, lock, hp, sp}
 
 def hero_off(f: W.Found, s: World) -> Live:
   match f s:
-    case W.Found{a, W.Path{lo, hi, len}} World{+t, pf, pa, Hero{x, y, _, _, _, _, _, cast, tc, lock, hp}, m, fs, ms}:
-      Live{a, World{t, pf, pa, paced(x, y, lo, hi, len, cast, tc, lock, hp, t), m, fs, ms}}
+    case W.Found{a, W.Path{lo, hi, len}} World{+t, pf, pa, Hero{x, y, _, _, _, _, _, cast, tc, lock, hp, sp}, m, fs, ms}:
+      Live{a, World{t, pf, pa, paced(x, y, lo, hi, len, cast, tc, lock, hp, sp, t), m, fs, ms}}
 
 # 0: nothing, 1: walk to the cell `to`.
 def begin_walk(kind: U32, a: Array<U32>, s: World, x: U32, y: U32, +to: U32) -> Live:
@@ -500,31 +505,31 @@ def begin_walk(kind: U32, a: Array<U32>, s: World, x: U32, y: U32, +to: U32) -> 
 # A walk click is lost while casting and waits for the lock after it. Slot 1 or 3 of the mail.
 def walk_click(on: Bool, l: Live) -> Live:
   match on l:
-    case _ Live{a, World{+t, pf, pa, Hero{+x, +y, lo, hi, len, due, step, +cast, tc, +lock, hp}, Mail{+at1, +to1, at2, to2, +at3, +to3}, fs, ms}}:
+    case _ Live{a, World{+t, pf, pa, Hero{+x, +y, lo, hi, len, due, step, +cast, tc, +lock, hp, sp}, Mail{+at1, +to1, at2, to2, +at3, +to3}, fs, ms}}:
       +first = U32.is_eq(at1, t)
       +now = first || U32.is_eq(at3, t)
       wait = now && U32.is_eq(cast, none()) && (t < lock : U32)
       +after = A.pick(wait, lock, none())
       go = A.pick(now && U32.is_eq(cast, none()) && (t >= lock : U32), 1, 0)
-      begin_walk(go, a, World{t, pf, pa, Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp},
+      begin_walk(go, a, World{t, pf, pa, Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp},
         Mail{A.pick(first, after, at1), to1, at2, to2, A.pick(Bool.not(first) && now, after, at3), to3}, fs, ms}, x, y, A.pick(first, to1, to3))
 
 def hero_step(on: Bool, s: World) -> World:
   match on s:
     case False{} s:
       s
-    case True{} World{+t, pf, pa, Hero{x, y, +lo, +hi, len, _, _, cast, tc, lock, hp}, m, fs, ms}:
+    case True{} World{+t, pf, pa, Hero{x, y, +lo, +hi, len, _, _, cast, tc, lock, hp, sp}, m, fs, ms}:
       +d = (lo .&. 7 : U32)
-      World{t, pf, pa, paced((x + W.dx(d) : U32), (y + W.dy(d) : U32), ((lo >> 3n : U32) .|. ((hi .&. 7 : U32) << 27n : U32) : U32), (hi >> 3n : U32), (len - 1 : U32), cast, tc, lock, hp, t), m, fs, ms}
+      World{t, pf, pa, paced((x + W.dx(d) : U32), (y + W.dy(d) : U32), ((lo >> 3n : U32) .|. ((hi .&. 7 : U32) << 27n : U32) : U32), (hi >> 3n : U32), (len - 1 : U32), cast, tc, lock, hp, sp, t), m, fs, ms}
 
 def cast_due(s: World) -> Bool:
   match s:
-    case World{t, _, _, Hero{_, _, _, _, _, _, _, cast, _, _, _}, _, _, _}:
+    case World{t, _, _, Hero{_, _, _, _, _, _, _, cast, _, _, _, _}, _, _, _}:
       U32.is_eq(cast, t)
 
 def step_due(s: World) -> Bool:
   match s:
-    case World{t, _, _, Hero{_, _, _, _, _, due, _, _, _, _, _}, _, _, _}:
+    case World{t, _, _, Hero{_, _, _, _, _, due, _, _, _, _, _, _}, _, _, _}:
       U32.is_eq(due, t)
 
 def click_due(s: World) -> Bool:
@@ -593,7 +598,7 @@ def soonest(ms: List<&2, Mob>, best: U32) -> U32:
 # The next moment, from t on, when anything happens.
 def upcoming(s: World, t: U32) -> U32:
   match s:
-    case World{_, _, pa, Hero{_, _, _, _, _, due, _, cast, _, _, _}, Mail{at1, _, at2, _, at3, _}, _, ms}:
+    case World{_, _, pa, Hero{_, _, _, _, _, due, _, cast, _, _, _, _}, Mail{at1, _, at2, _, at3, _}, _, ms}:
       soonest(ms, U32.min(U32.min(tick_at(t, pa, 100), U32.min(due, cast)), U32.min(at1, U32.min(at2, at3))))
 
 def at_time(s: World, t: U32) -> World:
@@ -608,7 +613,7 @@ def time_of(s: World) -> U32:
 
 def health(s: World) -> U32:
   match s:
-    case World{_, _, _, Hero{_, _, _, _, _, _, _, _, _, _, hp}, _, _, _}:
+    case World{_, _, _, Hero{_, _, _, _, _, _, _, _, _, _, hp, sp}, _, _, _}:
       hp
 
 type Turn is Type:

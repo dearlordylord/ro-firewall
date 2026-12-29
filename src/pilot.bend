@@ -179,7 +179,7 @@ def speed_of(m: Near) -> U32:
 # to the arrival of the answer.
 def rule(a: Array<U32>, s: H.World, lag: U32) -> Planned:
   match s:
-    case H.World{+t, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _}, _, +fs, +ms}:
+    case H.World{+t, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _}, _, +fs, +ms}:
       +foe = nearest(ms, 0, x, y)
       +gun = nearest(ms, 1, x, y)
       +prey = nearest(ms, 2, x, y)
@@ -213,11 +213,15 @@ def post(s: H.World, m: H.Mail) -> H.World:
     case H.World{t, pf, pa, h, _, fs, ms}:
       H.World{t, pf, pa, h, m, fs, ms}
 
-# Nothing on the way, nothing being cast, standing still: time for the next move.
+# Nothing on the way, nothing being cast, standing still: time for the next move. So is a cast knocked out
+# by a hit: the walk that was to follow it is not clicked, and the mage thinks again at once. After
+# a finished cast the walking lock is on, which tells the two apart.
 def ready(s: H.World) -> Bool:
   match s:
-    case H.World{_, _, _, H.Hero{_, _, _, _, len, _, _, cast, _, _, _}, H.Mail{a1, _, a2, _, a3, _}, _, _}:
-      U32.is_eq(len, 0) && U32.is_eq(cast, H.none()) && U32.is_eq(a1, H.none()) && U32.is_eq(a2, H.none()) && U32.is_eq(a3, H.none())
+    case H.World{+t, _, _, H.Hero{_, _, _, _, len, _, _, cast, _, lock, _, _}, H.Mail{a1, _, a2, _, +a3, _}, _, _}:
+      free = U32.is_eq(cast, H.none()) && U32.is_eq(a1, H.none()) && U32.is_eq(a2, H.none())
+      broken = (lock <= t : U32) && U32.is_ne(a3, H.none()) && (a3 > t + 150 : U32)
+      free && ((U32.is_eq(len, 0) && U32.is_eq(a3, H.none())) || broken)
 
 def handed(r: Planned, +s: H.World, +lag: U32) -> H.Live:
   match r:
@@ -257,7 +261,7 @@ def play(a: Array<U32>, s: H.World, +limit: U32, from: U32, lag: U32) -> H.Live:
 
 # --- what a position is worth ---
 
-# won: kills, and half the share of a mob worth hunting. threat: the next 3 s of attacks by mobs not held by fire. pull: closeness to prey,
+# won: kills, worth half as much again when 24 s old, so that "later" is never as good as "now"; and half the share of a mob worth hunting. threat: the next 3 s of attacks by mobs not held by fire. pull: closeness to prey,
 # flat within its notice range, so that waking it earns nothing by itself.
 type Tally is Data:
   Tally{won: U32, threat: U32, pull: U32}
@@ -266,27 +270,31 @@ def tally(ms: List<&2, H.Mob>, +px: U32, +py: U32, acc: Tally, +fs: List<&2, H.F
   match ms acc:
     case Nil{} acc:
       acc
-    case Con{H.Mob{H.Breed{_, +speed, range, delay, bite, +max, _, +worth, _, +prize}, +x, +y, _, _, _, _, _, _, _, _, _, awake, +hp}, rest} Tally{won, threat, pull}:
+    case Con{H.Mob{H.Breed{_, +speed, range, delay, bite, +max, _, +worth, _, +prize}, +x, +y, _, _, _, _, _, _, _, _, fell, awake, +hp}, rest} Tally{won, threat, pull}:
       +dead = U32.is_eq(hp, 0)
       +far = H.dist(x, y, px, py)
       part = A.pick((prize > 0 : U32), ((max - hp : U32) * worth / max / 2 : U32), 0)
       +eta = ((far - U32.min(far, range) : U32) * speed : U32)
       sting = A.pick(U32.is_eq(awake, 1) && Bool.not(dead) && (eta < 3000 : U32) && Bool.not(covered(fs, Near{eta, x, y, speed, x, y}, px, py, t)), (bite * 3000 / delay : U32), 0)
       lure = A.pick(dead, 0, (prize * (22 - U32.min(22, (U32.max(far, 10) - 10 : U32)) : U32) / 73 : U32))
-      tally(rest, px, py, Tally{(won + A.pick(dead, worth, part) : U32), (threat + sting : U32), (pull + lure : U32)}, fs, t)
+      tally(rest, px, py, Tally{(won + A.pick(dead, (worth + worth * ((t - fell : U32) / 100 : U32) / 480 : U32), part) : U32), (threat + sting : U32), (pull + lure : U32)}, fs, t)
 
-def value.go(k: Tally, +hp: U32) -> U32:
+# Experience given up for one SP: a Fire Wall that does nothing costs 400.
+def sp_price() -> U32:
+  10
+
+def value.go(k: Tally, +hp: U32, sp: U32, t: U32) -> U32:
   match k:
     case Tally{won, threat, pull}:
       +lost = (6000 - hp : U32)
-      cost = (lost + lost * lost / 3000 + U32.min(threat, hp) + A.pick(U32.is_eq(hp, 0), 100000, 0) : U32)
+      cost = (lost + lost * lost / 3000 + U32.min(threat, hp) + A.pick(U32.is_eq(hp, 0), (100000 - U32.min((t / 5 : U32), 50000) : U32), 0) + (800 - sp : U32) * sp_price() : U32)
       (1000000 + won + pull - cost : U32)
 
-# One million is "nothing happened".
+# One million is "nothing happened". Dying later is better than dying sooner.
 def value(s: H.World) -> U32:
   match s:
-    case H.World{t, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, hp}, _, fs, ms}:
-      value.go(tally(ms, x, y, Tally{0, 0, 0}, fs, t), hp)
+    case H.World{+t, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, hp, sp}, _, fs, ms}:
+      value.go(tally(ms, x, y, Tally{0, 0, 0}, fs, t), hp, sp, t)
 
 # --- the search ---
 
@@ -323,7 +331,7 @@ def move.go(kind: U32, +i: U32, here: U32) -> Next:
     case 2:
       Next{False{}, 0, Plan{0, off(here, (i .&. 7 : U32), A.pick((i < 986 : U32), 3, 6)), H.none(), 0, H.none(), 0}}
     case 3:
-      Next{False{}, ((i - 993 : U32) * 300 : U32), rest()}
+      Next{False{}, A.pick(U32.is_eq(i, 994), 300, 3000), rest()}
     case _:
       Next{True{}, 0, rest()}
 
@@ -332,7 +340,7 @@ def move(+i: U32, here: U32) -> Next:
 
 def here_of(s: H.World) -> U32:
   match s:
-    case H.World{_, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, _}, _, _, _}:
+    case H.World{_, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, _, _}, _, _, _}:
       W.at(x, y)
 
 def with_phases(s: H.World, pf: U32, pa: U32) -> H.World:
@@ -346,8 +354,23 @@ def round_trip(n: G.Net) -> U32:
     case G.Net{base, jitter, percent, spike}:
       (base * 2 + jitter + percent * spike / 50 : U32)
 
+# Long enough to lure a slow mob and burn it down on one Fire Wall.
 def horizon() -> U32:
-  16000
+  24000
+
+def step_price() -> U32:
+  60
+
+# A small price for every walk, so that the mage stands still unless moving is worth something.
+def legwork(p: Plan) -> U32:
+  match p:
+    case Plan{c1, _, _, _, c3, _}:
+      ((A.pick(U32.is_eq(c1, H.none()), 0, 1) + A.pick(U32.is_eq(c3, H.none()), 0, 1) : U32) * step_price() : U32)
+
+def less(r: Array<U32> & U32, n: U32) -> Array<U32> & U32:
+  match r:
+    case Tuple{a, v}:
+      (a, (v - n : U32))
 
 def valued(l: H.Live) -> Array<U32> & U32:
   match l:
@@ -357,10 +380,10 @@ def valued(l: H.Live) -> Array<U32> & U32:
 # One future after one move, seen from the view s at client time now. The clock phases are unknown and drawn.
 def imagine(a: Array<U32>, s: H.World, +now: U32, m: Next, +net: G.Net, +seed: U32) -> Array<U32> & U32:
   match m:
-    case Next{_, from, p}:
+    case Next{_, from, +p}:
       +r = G.mix(seed)
       mail = ship(p, now, G.delay(net, G.mix((seed + 1 : U32))), G.delay(net, G.mix((seed + 2 : U32))), G.delay(net, G.mix((seed + 3 : U32))))
-      valued(play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net)))
+      less(valued(play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net))), legwork(p))
 
 type Cand is Data:
   Cand{i: U32, sum: U32}
@@ -418,6 +441,62 @@ def judge(d: Nat, cs: Halves, +n: Nat, +rows: List<&2, U32>, +s: H.World, +now: 
       x y = judge(p, deal(l, Nil{}, Nil{}), n, rows, s, now, net, seed) judge(p, deal(r, Nil{}, Nil{}), n, rows, s, now, net, seed)
       List.append(&2, Cand, x, y)
 
+# --- moves a player could make ---
+
+def free_cell(r: Array<U32> & U32, c: U32, idle: Bool) -> Array<U32> & Bool:
+  match r:
+    case Tuple{a, row}:
+      (a, idle || A.free(row, H.cx(c)))
+
+# A click that is not made is always fine.
+def clickable(a: Array<U32>, at: U32, +to: U32) -> Array<U32> & Bool:
+  free_cell(a[W.rowslot(H.cy(to))], to, U32.is_eq(at, H.none()))
+
+type Sieve is Type:
+  Sieve{a: Array<U32>, cs: List<&2, Cand>}
+
+def third(r: Array<U32> & Bool, ok: Bool) -> Array<U32> & Bool:
+  match r:
+    case Tuple{a, b}:
+      (a, ok && b)
+
+def third_click(r: Array<U32> & Bool, c3: U32, to3: U32) -> Array<U32> & Bool:
+  match r:
+    case Tuple{a, ok}:
+      third(clickable(a, c3, to3), ok)
+
+def second_click(r: Array<U32> & Bool, c2: U32, to2: U32, c3: U32, to3: U32) -> Array<U32> & Bool:
+  match r:
+    case Tuple{a, ok}:
+      third_click(third(clickable(a, c2, to2), ok), c3, to3)
+
+# Clicks go to free cells only, and nobody casts a Fire Wall when no mob is after the mage.
+def sound(a: Array<U32>, m: Next, quiet: Bool) -> Array<U32> & Bool:
+  match m:
+    case Next{_, _, Plan{c1, to1, +c2, to2, c3, to3}}:
+      third(second_click(clickable(a, c1, to1), c2, to2, c3, to3), Bool.not(quiet) || U32.is_eq(c2, H.none()))
+
+def sift.put(r: Array<U32> & Bool, c: Cand, kept: List<&2, Cand>) -> Sieve:
+  match r:
+    case Tuple{a, True{}}:
+      Sieve{a, c <> kept}
+    case Tuple{a, False{}}:
+      Sieve{a, kept}
+
+def sift(cs: List<&2, Cand>, k: Sieve, +here: U32, +quiet: Bool) -> List<&2, Cand>:
+  match cs k:
+    case Nil{} Sieve{_, kept}:
+      List.reverse(&2, Cand, kept)
+    case Con{Cand{+i, sum}, rest} Sieve{a, kept}:
+      sift(rest, sift.put(sound(a, move(i, here), quiet), Cand{i, sum}, kept), here, quiet)
+
+# No cast makes sense: nobody is after the mage, or the server would refuse it.
+def alone(s: H.World) -> Bool:
+  match s:
+    case H.World{t, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, sp}, _, fs, +ms}:
+      calm = U32.is_eq(eta_of(nearest(ms, 0, x, y)), H.none()) && U32.is_eq(eta_of(nearest(ms, 1, x, y)), H.none())
+      calm || (sp < H.fw_cost() : U32) || (H.walls(H.rake(fs, t), 0) >= 3 : U32)
+
 def above(a: Cand, b: Cand) -> Bool:
   match a b:
     case Cand{_, x} Cand{_, y}:
@@ -431,7 +510,7 @@ def all(n: Nat, +i: U32) -> List<&2, Cand>:
     case 0n:
       Nil{}
     case 1n+p:
-      Cand{i, 0} <> all(p, (i + 1 : U32))
+      Cand{i, 0} <> all(p, (i - 1 : U32))
 
 def best(cs: List<&2, Cand>) -> Cand:
   match cs:
@@ -442,7 +521,7 @@ def best(cs: List<&2, Cand>) -> Cand:
 
 # Keep the better quarter and look at it twice as hard: 997 moves twice, 256 four times, 64 eight, 16 sixteen.
 def search(+rows: List<&2, U32>, +s: H.World, +now: U32, +net: G.Net, +seed: U32) -> Cand:
-  r1 = top(256n, judge(6n, deal(all(997n, 0), Nil{}, Nil{}), 2n, rows, s, now, net, seed))
+  r1 = top(256n, judge(6n, deal(sift(all(997n, 996), Sieve{fresh(rows), Nil{}}, here_of(s), alone(s)), Nil{}, Nil{}), 2n, rows, s, now, net, seed))
   r2 = top(64n, judge(5n, deal(r1, Nil{}, Nil{}), 4n, rows, s, now, net, (seed + 1000 : U32)))
   r3 = top(16n, judge(4n, deal(r2, Nil{}, Nil{}), 8n, rows, s, now, net, (seed + 2000 : U32)))
   best(top(1n, judge(4n, deal(r3, Nil{}, Nil{}), 16n, rows, s, now, net, (seed + 3000 : U32))))
@@ -452,7 +531,7 @@ def search(+rows: List<&2, U32>, +s: H.World, +now: U32, +net: G.Net, +seed: U32
 def lone(k: H.Breed, x: U32, y: U32) -> H.World:
   match k:
     case H.Breed{id, speed, range, delay, bite, +max, burnt, worth, hold, _}:
-      H.World{0, 0, 0, H.Hero{16, 10, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{},
+      H.World{0, 0, 0, H.Hero{16, 10, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{},
         [H.Mob{H.Breed{id, speed, range, delay, bite, max, burnt, worth, hold, 1}, x, y, 0, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 0, max}]}
 
 def field(n: Nat, +y: U32) -> List<&2, U32>:
@@ -500,10 +579,10 @@ type Table is Type:
 # With nobody about, waiting is thought over once a second.
 def pause(s: H.World, m: H.Mail, wait: U32) -> U32:
   match s m:
-    case H.World{_, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _}, _, _, +ms} H.Mail{a1, _, a2, _, _, _}:
+    case H.World{_, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _}, _, _, +ms} H.Mail{a1, _, a2, _, _, _}:
       calm = U32.is_eq(eta_of(nearest(ms, 0, x, y)), H.none()) && U32.is_eq(eta_of(nearest(ms, 1, x, y)), H.none())
       still = U32.is_eq(a1, H.none()) && U32.is_eq(a2, H.none())
-      A.pick(calm && still, 1000, U32.max(wait, 100))
+      A.pick(calm && still, 1000, U32.max(100, U32.min(wait, 300)))
 
 def sent(r: Planned, +s: H.World, +now: U32, i: U32, wait: U32, +net: G.Net, +seed: U32, posts: List<&2, Post>) -> Table:
   match r:
@@ -559,7 +638,7 @@ def hunt(fuel: Nat, t: Table, +who: U32, +rows: List<&2, U32>, +now: U32, view: 
 
 def opening(+hero: U32, ms: List<&2, H.Mob>, seed: U32) -> H.World:
   +r = G.mix(seed)
-  H.World{0, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32), H.Hero{H.cx(hero), H.cy(hero), 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000},
+  H.World{0, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32), H.Hero{H.cx(hero), H.cy(hero), 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800},
     H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{}, ms}
 
 # steps: length of the hunt in 50 ms steps.
