@@ -342,11 +342,24 @@ def row_behind(m: Mob) -> U32:
     case Mob{_, _, y, d, _, _, _, _, _, _, _, _, _, _}:
       W.rowslot((y - W.dy(d) : U32))
 
+def pushed(d: Duo, t: U32, pf: U32) -> Duo:
+  match d:
+    case Duo{+m, Env{a, h, fs}}:
+      shove(5n, 0, a[row_behind(m)], m, h, fs, t, pf)
+
+# A step finished under fire may bring the mob next to the mage, and then it strikes first.
+def lunge(near: Bool, m: Mob, e: Env, t: U32) -> Duo:
+  match near:
+    case True{}:
+      attack(m, e, t)
+    case False{}:
+      Duo{m, e}
+
 def scorch.go(hold: Bool, m: Mob, e: Env, +t: U32, pf: U32) -> Duo:
   match hold e:
-    case True{} Env{a, h, fs}:
+    case True{} Env{a, +h, fs}:
       +n = halt(m, t)
-      shove(5n, 0, a[row_behind(n)], n, h, fs, t, pf)
+      pushed(lunge(close(n, h), n, Env{a, h, fs}, t), t, pf)
     case False{} Env{a, h, +fs}:
       Duo{feel(m, fs, (t + 1 : U32), pf), Env{a, h, fs}}
 
