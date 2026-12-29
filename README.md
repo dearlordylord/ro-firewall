@@ -1,6 +1,6 @@
 # ro-firewall
 
-A simulation of the vertical Fire Wall technique from Ragnarok Online, with a Bend 2 core. See [docs/MODEL.md](docs/MODEL.md).
+A simulation of the vertical Fire Wall technique from Ragnarok Online, with a Bend 2 core. See [ROADMAP.md](ROADMAP.md) for the goals and [docs/MODEL.md](docs/MODEL.md) for the rules.
 
 - `src/astar.bend`: the server's A*, including its order among equal paths, on a 32x32 window.
 - `src/duel.bend`: one mage and one mob on open ground, with cast time, walking and clicks in flight. Version 1, meant to be replaced.
