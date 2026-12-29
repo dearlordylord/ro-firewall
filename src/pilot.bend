@@ -248,23 +248,23 @@ def play(a: Array<U32>, s: H.World, +limit: U32, from: U32, lag: U32) -> H.Live:
 
 # --- what a position is worth ---
 
-# worth: kills, and half the share of a mob worth hunting. threat: the next 3 s of attacks. pull: closeness to prey,
+# won: kills, and half the share of a mob worth hunting. threat: the next 3 s of attacks by mobs not held by fire. pull: closeness to prey,
 # flat within its notice range, so that waking it earns nothing by itself.
 type Tally is Data:
   Tally{won: U32, threat: U32, pull: U32}
 
-def tally(ms: List<&2, H.Mob>, +px: U32, +py: U32, acc: Tally) -> Tally:
+def tally(ms: List<&2, H.Mob>, +px: U32, +py: U32, acc: Tally, +fs: List<&2, H.Flame>, +t: U32) -> Tally:
   match ms acc:
     case Nil{} acc:
       acc
-    case Con{H.Mob{H.Breed{_, speed, range, delay, bite, +max, _, +worth, _, +prize}, x, y, _, _, _, _, _, _, _, _, _, awake, +hp}, rest} Tally{won, threat, pull}:
+    case Con{H.Mob{H.Breed{_, +speed, range, delay, bite, +max, _, +worth, _, +prize}, +x, +y, _, _, _, _, _, _, _, _, _, awake, +hp}, rest} Tally{won, threat, pull}:
       +dead = U32.is_eq(hp, 0)
       +far = H.dist(x, y, px, py)
       part = A.pick((prize > 0 : U32), ((max - hp : U32) * worth / max / 2 : U32), 0)
-      eta = ((far - U32.min(far, range) : U32) * speed : U32)
-      sting = A.pick(U32.is_eq(awake, 1) && Bool.not(dead) && (eta < 3000 : U32), (bite * 3000 / delay : U32), 0)
+      +eta = ((far - U32.min(far, range) : U32) * speed : U32)
+      sting = A.pick(U32.is_eq(awake, 1) && Bool.not(dead) && (eta < 3000 : U32) && Bool.not(covered(fs, Near{eta, x, y, speed, x, y}, px, py, t)), (bite * 3000 / delay : U32), 0)
       lure = A.pick(dead, 0, (prize * (22 - U32.min(22, (U32.max(far, 10) - 10 : U32)) : U32) / 73 : U32))
-      tally(rest, px, py, Tally{(won + A.pick(dead, worth, part) : U32), (threat + sting : U32), (pull + lure : U32)})
+      tally(rest, px, py, Tally{(won + A.pick(dead, worth, part) : U32), (threat + sting : U32), (pull + lure : U32)}, fs, t)
 
 def value.go(k: Tally, +hp: U32) -> U32:
   match k:
@@ -276,8 +276,8 @@ def value.go(k: Tally, +hp: U32) -> U32:
 # One million is "nothing happened".
 def value(s: H.World) -> U32:
   match s:
-    case H.World{_, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, hp}, _, _, ms}:
-      value.go(tally(ms, x, y, Tally{0, 0, 0}), hp)
+    case H.World{t, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, hp}, _, fs, ms}:
+      value.go(tally(ms, x, y, Tally{0, 0, 0}, fs, t), hp)
 
 # --- the search ---
 
