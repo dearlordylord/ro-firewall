@@ -3,12 +3,16 @@
 Goal: a decision module that plays a mage using a vertical Fire Wall, run in our own simulation and drawn later.
 Mechanics come from rAthena commit 1c33058; hits per fire cell follow the iRO wiki (skill level + 2).
 
+## Words
+- **Wall**: a wall of the map. **Fire Wall** (FW): the spell.
+- **Clear shot**: no wall between two cells. Fire Wall cells and ranged attacks both need it.
+
 ## Server rules
 - A mob walks to the cell next to its target that faces it, diagonal first, then straight. If that cell is blocked it takes the first free one of eight.
 - It plans a new path one cell before the end of the current one, or after being stopped.
 - Fire knocks it back 2 cells against its last step. A blocked cell stops the knockback.
 - A step at least half done when the damage lands is completed first.
-- Fire cells are not placed on blocked cells. Charges are shared by all mobs.
+- A fire cell is skipped when it lies on a map wall, or when a map wall stands between it and the mage. At a corner only a part of the Fire Wall may appear. Charges are shared by all mobs.
 - Three cells in a line for a straight cast, five for a diagonal one.
 
 ## Corrections from the review

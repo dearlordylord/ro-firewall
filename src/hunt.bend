@@ -111,17 +111,56 @@ def wall_cell(+d: U32, +c: U32, +i: U32) -> U32:
     A.pick(U32.is_eq(i, 3), (c - 32 : U32), (c - 32 - side : U32)))))
   A.pick(U32.is_eq((d .&. 1 : U32), 0), straight, bent)
 
-# r has the map row of cell i. Nothing burns on a blocked cell.
-def raise(n: Nat, r: Array<U32> & U32, +i: U32, +d: U32, +c: U32, +until: U32, h: Hero, fs: List<&2, Flame>) -> Env:
-  match n r:
-    case 0n Tuple{a, _}:
-      Env{a, h, fs}
-    case 1n+p Tuple{a, row}:
-      +f = wall_cell(d, c, i)
-      raise(p, a[W.rowslot(cy(wall_cell(d, c, (i + 1 : U32))))], (i + 1 : U32), d, c, until, h, keep(A.free(row, cx(f)), Flame{f, 12, until}, fs))
+# Can (gx, gy) be shot at from (x, y), with no map wall on the line? The server's own line. mode 0: go on, 1: clear, 2: blocked.
+def sight(fuel: Nat, mode: U32, r: Array<U32> & U32, +x: U32, +y: U32, +gx: U32, +gy: U32, +ex: U32, +ey: U32, +down: Bool, wx: U32, +wy: U32, +w: U32) -> Array<U32> & Bool:
+  match fuel mode r:
+    case 1n+f 0 Tuple{a, row}:
+      here = U32.is_eq(x, gx) && U32.is_eq(y, gy)
+      open = A.free(row, x)
+      +ax = (wx + ex : U32)
+      nx = (x + A.pick((ax >= w : U32), 1, 0) : U32)
+      +drop = down && (wy < ey : U32)
+      +lift = Bool.not(down) && (wy + ey >= w : U32)
+      +ny = A.pick(drop, (y - 1 : U32), A.pick(lift, (y + 1 : U32), y))
+      nw = A.pick(down, A.pick(drop, (wy + w - ey : U32), (wy - ey : U32)), A.pick(lift, (wy + ey - w : U32), (wy + ey : U32)))
+      sight(f, A.pick(here, 1, A.pick(open, 0, 2)), a[W.rowslot(ny)], nx, ny, gx, gy, ex, ey, down, A.pick((ax >= w : U32), (ax - w : U32), ax), nw, w)
+    case _ 1 Tuple{a, _}:
+      (a, True{})
+    case _ _ Tuple{a, _}:
+      (a, False{})
 
+# The line always runs from the lower x to the higher one, as on the server.
+def clear_shot(a: Array<U32>, +x: U32, +y: U32, +gx: U32, +gy: U32) -> Array<U32> & Bool:
+  +flip = (gx < x : U32)
+  +sx = A.pick(flip, gx, x)
+  +sy = A.pick(flip, gy, y)
+  +tx = A.pick(flip, x, gx)
+  +ty = A.pick(flip, y, gy)
+  +ex = (tx - sx : U32)
+  +ey = A.gap(sy, ty)
+  sight(40n, 0, a[W.rowslot(sy)], sx, sy, tx, ty, ex, ey, (ty < sy : U32), 0, 0, U32.max(ex, ey))
+
+def as_num(r: Array<U32> & Bool) -> Array<U32> & U32:
+  match r:
+    case Tuple{a, b}:
+      (a, A.pick(b, 1, 0))
+
+# Cell by cell, two questions each. stage 0: r has the map row of cell i, nothing burns on a blocked cell.
+# stage 1: r says whether there is a clear shot from the mage at (hx, hy); behind a map wall nothing burns.
+def raise(fuel: Nat, stage: U32, r: Array<U32> & U32, open: Bool, +i: U32, +d: U32, +c: U32, +until: U32, h: Hero, +hx: U32, +hy: U32, fs: List<&2, Flame>) -> Env:
+  match fuel stage r:
+    case 0n _ Tuple{a, _}:
+      Env{a, h, fs}
+    case 1n+p 0 Tuple{a, row}:
+      +f = wall_cell(d, c, i)
+      raise(p, 1, as_num(clear_shot(a, cx(f), cy(f), hx, hy)), A.free(row, cx(f)), i, d, c, until, h, hx, hy, fs)
+    case 1n+p _ Tuple{a, seen}:
+      raise(p, 0, a[W.rowslot(cy(wall_cell(d, c, (i + 1 : U32))))], False{}, (i + 1 : U32), d, c, until, h, hx, hy,
+        keep(open && U32.is_eq(seen, 1), Flame{wall_cell(d, c, i), 12, until}, fs))
+
+# Two questions for each of the three or five cells.
 def count_of(d: U32) -> Nat:
-  U32.to_nat(A.pick(U32.is_eq((d .&. 1 : U32), 0), 3, 5))
+  U32.to_nat(A.pick(U32.is_eq((d .&. 1 : U32), 0), 6, 10))
 
 # --- walking ---
 
@@ -217,35 +256,6 @@ def swing_of(m: Mob) -> U32:
 def attack(+m: Mob, e: Env, +t: U32) -> Duo:
   attack.go((t >= swing_of(m) : U32), idle(m), e, t)
 
-# Is the line from (x, y) to (gx, gy) clear? The server's own line. mode 0: go on, 1: clear, 2: blocked.
-def sight(fuel: Nat, mode: U32, r: Array<U32> & U32, +x: U32, +y: U32, +gx: U32, +gy: U32, +ex: U32, +ey: U32, +down: Bool, wx: U32, +wy: U32, +w: U32) -> Array<U32> & Bool:
-  match fuel mode r:
-    case 1n+f 0 Tuple{a, row}:
-      here = U32.is_eq(x, gx) && U32.is_eq(y, gy)
-      open = A.free(row, x)
-      +ax = (wx + ex : U32)
-      nx = (x + A.pick((ax >= w : U32), 1, 0) : U32)
-      +drop = down && (wy < ey : U32)
-      +lift = Bool.not(down) && (wy + ey >= w : U32)
-      +ny = A.pick(drop, (y - 1 : U32), A.pick(lift, (y + 1 : U32), y))
-      nw = A.pick(down, A.pick(drop, (wy + w - ey : U32), (wy - ey : U32)), A.pick(lift, (wy + ey - w : U32), (wy + ey : U32)))
-      sight(f, A.pick(here, 1, A.pick(open, 0, 2)), a[W.rowslot(ny)], nx, ny, gx, gy, ex, ey, down, A.pick((ax >= w : U32), (ax - w : U32), ax), nw, w)
-    case _ 1 Tuple{a, _}:
-      (a, True{})
-    case _ _ Tuple{a, _}:
-      (a, False{})
-
-# The line always runs from the lower x to the higher one, as on the server.
-def sees(a: Array<U32>, +x: U32, +y: U32, +gx: U32, +gy: U32) -> Array<U32> & Bool:
-  +flip = (gx < x : U32)
-  +sx = A.pick(flip, gx, x)
-  +sy = A.pick(flip, gy, y)
-  +tx = A.pick(flip, x, gx)
-  +ty = A.pick(flip, y, gy)
-  +ex = (tx - sx : U32)
-  +ey = A.gap(sy, ty)
-  sight(40n, 0, a[W.rowslot(sy)], sx, sy, tx, ty, ex, ey, (ty < sy : U32), 0, 0, U32.max(ex, ey))
-
 # --- one mob at one moment ---
 
 def awake_of(m: Mob) -> U32:
@@ -278,7 +288,7 @@ def judged(r: Array<U32> & Bool, +m: Mob, h: Hero, fs: List<&2, Flame>, go: Bool
 def think.go(look: Bool, m: Mob, e: Env, x: U32, y: U32, go: Bool, t: U32) -> Duo:
   match look e:
     case True{} Env{a, Hero{+px, +py, lo, hi, len, due, step, cast, tc, lock, hp}, fs}:
-      judged(sees(a, x, y, px, py), m, Hero{px, py, lo, hi, len, due, step, cast, tc, lock, hp}, fs, go, t)
+      judged(clear_shot(a, x, y, px, py), m, Hero{px, py, lo, hi, len, due, step, cast, tc, lock, hp}, fs, go, t)
     case False{} Env{a, h, fs}:
       judged((a, False{}), m, h, fs, go, t)
 
@@ -455,8 +465,8 @@ def cast_end(on: Bool, a: Array<U32>, s: World) -> Live:
       Live{a, s}
     case True{} World{+t, pf, pa, Hero{+x, +y, lo, hi, len, due, step, _, +tc, _, hp}, m, fs, ms}:
       +d = bearing(x, y, cx(tc), cy(tc))
-      built(raise(count_of(d), a[W.rowslot(cy(wall_cell(d, tc, 0)))], 0, d, tc, (t + 14000 : U32),
-        Hero{x, y, lo, hi, len, due, step, none(), tc, (t + 300 : U32), hp}, rake(fs, t)), t, pf, pa, m, ms)
+      built(raise(count_of(d), 0, a[W.rowslot(cy(wall_cell(d, tc, 0)))], False{}, 0, d, tc, (t + 14000 : U32),
+        Hero{x, y, lo, hi, len, due, step, none(), tc, (t + 300 : U32), hp}, x, y, rake(fs, t)), t, pf, pa, m, ms)
 
 def begin_cast(on: Bool, s: World) -> World:
   match on s:
