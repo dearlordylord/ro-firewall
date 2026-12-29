@@ -23,6 +23,7 @@ Rules for the work:
 - **Stop when** it clearly beats the rule on scenes with walls, or after two rounds of tuning.
 
 ## Next
+- [ ] Live in the browser: a random scene is made and the agent thinks right there, the Bend core compiled to WebAssembly. Tried on 2026-12-29: `tools/wasm_port.py` and Emscripten give a 316 KB module with the same answer as the native program, 2.3 times slower on one thread. Left to do: a step-by-step interface instead of a whole hunt, and splitting the search over web workers.
 - [ ] Casting into the mobs while the wall holds them: that is what the wall is for. Bolts first, then Storm Gust; SP.
 - [ ] Trains: pull several mobs into one line. Measure mobs hit per wall.
 - [ ] A second and third wall for a crowd. Placing the next one is walking and positioning too.
