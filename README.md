@@ -1,5 +1,7 @@
 # ro-firewall
 
+**Play with it: https://dearlordylord.github.io/ro-firewall/viewer/live/** A random situation on a real map, and the agent thinks in your browser.
+
 A simulation of the vertical Fire Wall technique from Ragnarok Online, with a Bend 2 core. See [ROADMAP.md](ROADMAP.md) for the goals and [docs/MODEL.md](docs/MODEL.md) for the rules.
 
 - `src/astar.bend`: the server's A*, including its order among equal paths, on a 32x32 window.
@@ -10,6 +12,7 @@ A simulation of the vertical Fire Wall technique from Ragnarok Online, with a Be
 - `src/hunt.bend`: a mage and any number of mobs of any kind on a piece of a real map. Mobs are plain numbers.
 - `src/scenes.bend`: scenes with real walls, spawns and stats, made by `tools/scenes.py` from an rAthena checkout.
 - `test/duel_match.bend`: `hunt.bend` against `duel.bend` on 16384 random fights. `test/strike.bend`: burnt, strikes, then flies back.
+- `viewer/live/`: the page above. `core.bend` answers requests and is compiled to WebAssembly (`build.sh`, needs Emscripten); `engine.js` splits the search over web workers; `scene.js` makes situations.
 - `reference/`: the same rules in JavaScript, for comparing results.
 - `lab/blood-lag/`: an exhaustive search over lag patterns, in Blood.
 

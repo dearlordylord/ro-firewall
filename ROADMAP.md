@@ -14,16 +14,17 @@ Rules for the work:
 - [x] Real maps with walls, any mob as plain numbers, shooters, undead, several walls at once.
 - [x] The mob burns, still strikes, then flies back.
 
-## Now: an agent for real maps
+- [x] An agent for real maps: search over the next move with the rule playing on. Hunts Stings, leaves sleeping Gargoyles alone, pays for every cast.
+- [x] Live in the browser: random situations, own placement of mobs, ping; the Bend core as WebAssembly on several threads, faster than the game.
+
+## Left over from the agent for real maps
 - [x] A fixed rule that can hunt one mob. On open ground it kills a Sting 16 times of 16 unhurt, a Cramp always but gets bitten, and always dies to a Gargoyle.
 - [x] Scenes with a real crowd: mostly one mob, then 2, 3, 4, seldom 6. Spawn density agrees: 1.0 to 1.3 mobs per screen.
-- [ ] Search over next moves, with the rule playing on after each.
-- [ ] Test on the sewer: hunts Stings, avoids Gargoyles, takes Cramps when it suits.
-- [ ] Viewer for maps: walls, several mobs, what the player sees.
+- [ ] Spare Fire Walls: about one in six never burns anything.
+- [ ] Dies in about 6 of 100 random situations, mostly to crowds, Gargoyles nearby, and the fast Matyr.
 - **Stop when** it clearly beats the rule on scenes with walls, or after two rounds of tuning.
 
 ## Next
-- [ ] Live in the browser: a random scene is made and the agent thinks right there, the Bend core compiled to WebAssembly. Tried on 2026-12-29: `tools/wasm_port.py` and Emscripten give a 316 KB module with the same answer as the native program, 2.3 times slower on one thread. Left to do: a step-by-step interface instead of a whole hunt, and splitting the search over web workers.
 - [ ] Casting into the mobs while the wall holds them: that is what the wall is for. Bolts first, then Storm Gust; SP.
 - [ ] Trains: pull several mobs into one line. Measure mobs hit per wall.
 - [ ] A second and third wall for a crowd. Placing the next one is walking and positioning too.
