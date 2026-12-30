@@ -108,7 +108,7 @@ def told(t: P.Table, i: U32, who: U32, +rows: List<&2, U32>, start: H.World, +se
 def tell(s: S.Scene, i: U32, +seconds: U32, +who: U32, +seed: U32) -> IO(Unit):
   match s:
     case S.Scene{+rows, +hero, +ms}:
-      told(P.start(U32.to_nat((seconds * 20 : U32)), rows, hero, ms, who, net(), seed), i, who, rows, P.opening(hero, ms, seed), seconds, seed)
+      told(P.start(U32.to_nat((seconds * 20 : U32)), rows, hero, ms, who, net(), P.usual(), seed), i, who, rows, P.opening(hero, ms, seed), seconds, seed)
 
 def number(x: Maybe<&2, U32>) -> U32:
   match x:

@@ -272,6 +272,16 @@ def tour(fuel: Nat, r: H.Turn, +limit: U32, +from: U32, +lag: U32) -> H.Live:
 def play(a: Array<U32>, s: H.World, +limit: U32, from: U32, lag: U32) -> H.Live:
   tour(60000n, H.ahead(H.Live{a, s}, limit), limit, from, lag)
 
+# --- tastes: what may be set from outside, in points of experience ---
+
+# habit: how much better another Fire Wall must be before the mage gives up the classic one, straight and along
+# the way the mob will come. sp: the price of one SP, so a wasted Fire Wall costs 40 of these. step: of one walk.
+type Taste is Data:
+  Taste{habit: U32, sp: U32, step: U32}
+
+def usual() -> Taste:
+  Taste{500, 10, 60}
+
 # --- what a position is worth ---
 
 # won: kills, worth half as much again when 24 s old, so that "later" is never as good as "now"; and half the share of a mob worth hunting. threat: the next 3 s of attacks by mobs not held by fire. pull: closeness to prey,
@@ -292,22 +302,18 @@ def tally(ms: List<&2, H.Mob>, +px: U32, +py: U32, acc: Tally, +fs: List<&2, H.F
       lure = A.pick(dead, 0, (prize * (22 - U32.min(22, (U32.max(far, 10) - 10 : U32)) : U32) / 73 : U32))
       tally(rest, px, py, Tally{(won + A.pick(dead, (worth + worth * ((t - fell : U32) / 100 : U32) / 480 : U32), part) : U32), (threat + sting : U32), (pull + lure : U32)}, fs, t)
 
-# Experience given up for one SP: a Fire Wall that does nothing costs 400.
-def sp_price() -> U32:
-  10
-
-def value.go(k: Tally, +hp: U32, sp: U32, t: U32) -> U32:
+def value.go(price: U32, k: Tally, +hp: U32, sp: U32, t: U32) -> U32:
   match k:
     case Tally{won, threat, pull}:
       +lost = (6000 - hp : U32)
-      cost = (lost + lost * lost / 3000 + U32.min(threat, hp) + A.pick(U32.is_eq(hp, 0), (100000 - U32.min((t / 5 : U32), 50000) : U32), 0) + (800 - sp : U32) * sp_price() : U32)
+      cost = (lost + lost * lost / 3000 + U32.min(threat, hp) + A.pick(U32.is_eq(hp, 0), (100000 - U32.min((t / 5 : U32), 50000) : U32), 0) + (800 - sp : U32) * price : U32)
       (1000000 + won + pull - cost : U32)
 
 # One million is "nothing happened". Dying later is better than dying sooner.
-def value(s: H.World) -> U32:
+def value(price: U32, s: H.World) -> U32:
   match s:
     case H.World{+t, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, hp, sp}, _, fs, ms}:
-      value.go(tally(ms, x, y, Tally{0, 0, 0}, fs, t), hp, sp, t)
+      value.go(price, tally(ms, x, y, Tally{0, 0, 0}, fs, t), hp, sp, t)
 
 # --- the search ---
 
@@ -371,14 +377,24 @@ def round_trip(n: G.Net) -> U32:
 def horizon() -> U32:
   24000
 
-def step_price() -> U32:
-  60
+def classic(foe: Near, +from: U32, +aim: U32) -> Bool:
+  match foe:
+    case Near{_, _, _, _, tx, ty}:
+      +tall = (A.gap(tx, H.cx(from)) <= A.gap(ty, H.cy(from)) : U32)
+      +d = H.bearing(H.cx(from), H.cy(from), H.cx(aim), H.cy(aim))
+      U32.is_eq(d, 2) && tall || U32.is_eq(d, 6) && tall || U32.is_eq(d, 0) && Bool.not(tall) || U32.is_eq(d, 4) && Bool.not(tall)
+
+def style(p: Plan, s: H.World, habit: U32) -> U32:
+  match p s:
+    case Plan{c1, to1, c2, to2, _, _} H.World{_, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _}, _, _, ms}:
+      from = A.pick(U32.is_eq(c1, H.none()), W.at(x, y), to1)
+      A.pick(U32.is_eq(c2, H.none()) || classic(nearest(ms, 0, x, y), from, to2), 0, habit)
 
 # A small price for every walk, so that the mage stands still unless moving is worth something.
-def legwork(p: Plan) -> U32:
+def legwork(p: Plan, price: U32) -> U32:
   match p:
     case Plan{c1, _, _, _, c3, _}:
-      ((A.pick(U32.is_eq(c1, H.none()), 0, 1) + A.pick(U32.is_eq(c3, H.none()), 0, 1) : U32) * step_price() : U32)
+      ((A.pick(U32.is_eq(c1, H.none()), 0, 1) + A.pick(U32.is_eq(c3, H.none()), 0, 1) : U32) * price : U32)
 
 def less(r: Array<U32> & U32, n: U32) -> Array<U32> & U32:
   match r:
@@ -386,18 +402,18 @@ def less(r: Array<U32> & U32, n: U32) -> Array<U32> & U32:
       (a, (v - n : U32))
 
 # A fight won early is valued as if watched to the end.
-def valued(l: H.Live, limit: U32) -> Array<U32> & U32:
+def valued(price: U32, l: H.Live, limit: U32) -> Array<U32> & U32:
   match l:
     case H.Live{a, +s}:
-      (a, value(H.at_time(s, A.pick(U32.is_eq(H.health(s), 0), H.time_of(s), limit))))
+      (a, value(price, H.at_time(s, A.pick(U32.is_eq(H.health(s), 0), H.time_of(s), limit))))
 
 # One future after one move, seen from the view s at client time now. The clock phases are unknown and drawn.
-def imagine(a: Array<U32>, s: H.World, +now: U32, m: Next, +net: G.Net, +seed: U32) -> Array<U32> & U32:
-  match m:
-    case Next{_, from, +p}:
+def imagine(a: Array<U32>, +s: H.World, +now: U32, m: Next, +net: G.Net, taste: Taste, +seed: U32) -> Array<U32> & U32:
+  match m taste:
+    case Next{_, from, +p} Taste{habit, price, step}:
       +r = G.mix(seed)
       mail = ship(p, now, G.delay(net, G.mix((seed + 1 : U32))), G.delay(net, G.mix((seed + 2 : U32))), G.delay(net, G.mix((seed + 3 : U32))))
-      less(valued(play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net)), (now + horizon() : U32)), legwork(p))
+      less(valued(price, play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net)), (now + horizon() : U32)), (legwork(p, step) + style(p, s, habit) : U32))
 
 type Cand is Data:
   Cand{i: U32, sum: U32}
@@ -405,24 +421,24 @@ type Cand is Data:
 type Judged is Type:
   Judged{a: Array<U32>, c: Cand}
 
-def samples(n: Nat, r: Array<U32> & U32, +s: H.World, +now: U32, +m: Next, +net: G.Net, +seed: U32, i: U32, sum: U32) -> Judged:
+def samples(n: Nat, r: Array<U32> & U32, +s: H.World, +now: U32, +m: Next, +net: G.Net, +taste: Taste, +seed: U32, i: U32, sum: U32) -> Judged:
   match n r:
     case 0n Tuple{a, v}:
       Judged{a, Cand{i, (sum + v : U32)}}
     case 1n+p Tuple{a, v}:
-      samples(p, imagine(a, s, now, m, net, seed), s, now, m, net, (seed + 16 : U32), i, (sum + v : U32))
+      samples(p, imagine(a, s, now, m, net, taste, seed), s, now, m, net, taste, (seed + 16 : U32), i, (sum + v : U32))
 
 # Judge the moves of one leaf, one after another on one array.
-def leaf(cs: List<&2, Cand>, j: Judged, first: Bool, +n: Nat, +s: H.World, +now: U32, +net: G.Net, +seed: U32) -> List<&2, Cand>:
+def leaf(cs: List<&2, Cand>, j: Judged, first: Bool, +n: Nat, +s: H.World, +now: U32, +net: G.Net, +taste: Taste, +seed: U32) -> List<&2, Cand>:
   match cs j first:
     case Nil{} Judged{_, c} True{}:
       Nil{}
     case Nil{} Judged{_, c} False{}:
       [c]
     case Con{Cand{+i, sum}, rest} Judged{a, _} True{}:
-      leaf(rest, samples(n, (a, 0), s, now, move(i, here_of(s)), net, seed, i, sum), False{}, n, s, now, net, seed)
+      leaf(rest, samples(n, (a, 0), s, now, move(i, here_of(s)), net, taste, seed, i, sum), False{}, n, s, now, net, taste, seed)
     case Con{Cand{i, sum}, rest} Judged{a, c} False{}:
-      c <> leaf(rest, samples(n, (a, 0), s, now, move(i, here_of(s)), net, seed, i, sum), False{}, n, s, now, net, seed)
+      c <> leaf(rest, samples(n, (a, 0), s, now, move(i, here_of(s)), net, taste, seed, i, sum), False{}, n, s, now, net, taste, seed)
 
 def load(rows: List<&2, U32>, a: Array<U32>, +y: U32) -> Array<U32>:
   match rows:
@@ -446,13 +462,13 @@ def deal(cs: List<&2, Cand>, l: List<&2, Cand>, r: List<&2, Cand>) -> Halves:
     case Con{c, rest}:
       deal(rest, r, c <> l)
 
-def judge(d: Nat, cs: Halves, +n: Nat, +rows: List<&2, U32>, +s: H.World, +now: U32, +net: G.Net, +seed: U32) -> List<&2, Cand>:
+def judge(d: Nat, cs: Halves, +n: Nat, +rows: List<&2, U32>, +s: H.World, +now: U32, +net: G.Net, +taste: Taste, +seed: U32) -> List<&2, Cand>:
   match d cs:
     case 0n Halves{l, r}:
-      leaf(List.append(&2, Cand, l, r), Judged{fresh(rows), Cand{0, 0}}, True{}, n, s, now, net, seed)
+      leaf(List.append(&2, Cand, l, r), Judged{fresh(rows), Cand{0, 0}}, True{}, n, s, now, net, taste, seed)
     case 1n+p Halves{l, r}:
       +p = p
-      x y = judge(p, deal(l, Nil{}, Nil{}), n, rows, s, now, net, seed) judge(p, deal(r, Nil{}, Nil{}), n, rows, s, now, net, seed)
+      x y = judge(p, deal(l, Nil{}, Nil{}), n, rows, s, now, net, taste, seed) judge(p, deal(r, Nil{}, Nil{}), n, rows, s, now, net, taste, seed)
       List.append(&2, Cand, x, y)
 
 # --- moves a player could make ---
@@ -534,11 +550,11 @@ def best(cs: List<&2, Cand>) -> Cand:
       Cand{996, 0}
 
 # Keep the better quarter and look at it twice as hard: 997 moves twice, 256 four times, 64 eight, 16 sixteen.
-def search(+rows: List<&2, U32>, +s: H.World, +now: U32, +net: G.Net, +seed: U32) -> Cand:
-  r1 = top(256n, judge(6n, deal(sift(all(997n, 996), Sieve{fresh(rows), Nil{}}, here_of(s), alone(s)), Nil{}, Nil{}), 2n, rows, s, now, net, seed))
-  r2 = top(64n, judge(5n, deal(r1, Nil{}, Nil{}), 4n, rows, s, now, net, (seed + 1000 : U32)))
-  r3 = top(16n, judge(4n, deal(r2, Nil{}, Nil{}), 8n, rows, s, now, net, (seed + 2000 : U32)))
-  best(top(1n, judge(4n, deal(r3, Nil{}, Nil{}), 16n, rows, s, now, net, (seed + 3000 : U32))))
+def search(+rows: List<&2, U32>, +s: H.World, +now: U32, +net: G.Net, +taste: Taste, +seed: U32) -> Cand:
+  r1 = top(256n, judge(6n, deal(sift(all(997n, 996), Sieve{fresh(rows), Nil{}}, here_of(s), alone(s)), Nil{}, Nil{}), 2n, rows, s, now, net, taste, seed))
+  r2 = top(64n, judge(5n, deal(r1, Nil{}, Nil{}), 4n, rows, s, now, net, taste, (seed + 1000 : U32)))
+  r3 = top(16n, judge(4n, deal(r2, Nil{}, Nil{}), 8n, rows, s, now, net, taste, (seed + 2000 : U32)))
+  best(top(1n, judge(4n, deal(r3, Nil{}, Nil{}), 16n, rows, s, now, net, taste, (seed + 3000 : U32))))
 
 # --- what a kind of mob is worth to this mage ---
 
@@ -561,7 +577,7 @@ def tests(n: Nat, r: Array<U32> & U32, +k: H.Breed, +net: G.Net, +i: U32, sum: U
       (sum + v : U32)
     case 1n+p Tuple{a, v}:
       s = with_phases(lone(k, (8 + i : U32), 22), ((i * 37 : U32) % 100 : U32), ((i * 61 : U32) % 100 : U32))
-      tests(p, valued(play(a, s, 40000, 0, round_trip(net)), 40000), k, net, (i + 1 : U32), (sum + v : U32))
+      tests(p, valued(10, play(a, s, 40000, 0, round_trip(net)), 40000), k, net, (i + 1 : U32), (sum + v : U32))
 
 # Sixteen hunts of a single mob by the rule on an open field: the average outcome, or 0 when it does not pay.
 def prize_of(k: H.Breed, net: G.Net) -> U32:
@@ -616,10 +632,10 @@ def believed(net: G.Net) -> G.Net:
   net
 
 # who 0: the search, 1: the rule alone.
-def choice(who: U32, rows: List<&2, U32>, s: H.World, now: U32, net: G.Net, seed: U32) -> Cand:
+def choice(who: U32, rows: List<&2, U32>, s: H.World, now: U32, net: G.Net, taste: Taste, seed: U32) -> Cand:
   match who:
     case 0:
-      search(rows, s, now, believed(net), seed)
+      search(rows, s, now, believed(net), taste, seed)
     case _:
       Cand{996, 0}
 
@@ -628,27 +644,27 @@ def decide(c: Cand, a: Array<U32>, +s: H.World, now: U32, net: G.Net, seed: U32,
     case Cand{+i, _}:
       carry(move(i, here_of(s)), a, s, now, i, net, seed, posts)
 
-def step(on: Bool, a: Array<U32>, +s: H.World, who: U32, rows: List<&2, U32>, +now: U32, +net: G.Net, +seed: U32, next: U32, posts: List<&2, Post>) -> Table:
+def step(on: Bool, a: Array<U32>, +s: H.World, who: U32, rows: List<&2, U32>, +now: U32, +net: G.Net, taste: Taste, +seed: U32, next: U32, posts: List<&2, Post>) -> Table:
   match on:
     case False{}:
       Table{H.Live{a, s}, next, posts}
     case True{}:
-      decide(choice(who, rows, s, now, net, (seed + 7919 : U32)), a, s, now, net, seed, posts)
+      decide(choice(who, rows, s, now, net, taste, (seed + 7919 : U32)), a, s, now, net, seed, posts)
 
-def look(l: H.Live, who: U32, rows: List<&2, U32>, +now: U32, net: G.Net, seed: U32, +next: U32, posts: List<&2, Post>) -> Table:
+def look(l: H.Live, who: U32, rows: List<&2, U32>, +now: U32, net: G.Net, taste: Taste, seed: U32, +next: U32, posts: List<&2, Post>) -> Table:
   match l:
     case H.Live{a, +s}:
-      step((now >= next : U32) && ready(s) && (H.health(s) > 0 : U32), a, s, who, rows, now, net, seed, next, posts)
+      step((now >= next : U32) && ready(s) && (H.health(s) > 0 : U32), a, s, who, rows, now, net, taste, seed, next, posts)
 
 # Every 50 ms the client gets a delayed picture; when the mage is free it chooses the next move.
-def hunt(fuel: Nat, t: Table, +who: U32, +rows: List<&2, U32>, +now: U32, view: U32, +net: G.Net, +seed: U32) -> Table:
+def hunt(fuel: Nat, t: Table, +who: U32, +rows: List<&2, U32>, +now: U32, view: U32, +net: G.Net, +taste: Taste, +seed: U32) -> Table:
   match fuel t:
     case 0n t:
       t
     case 1n+f Table{H.Live{a, s}, next, posts}:
       +r = G.mix((seed + now * 7 : U32))
       +seen = U32.max(view, (now - U32.min(now, G.delay(net, r)) : U32))
-      hunt(f, look(H.until(a, s, seen), who, rows, now, net, (r + 5 : U32), next, posts), who, rows, (now + 50 : U32), seen, net, seed)
+      hunt(f, look(H.until(a, s, seen), who, rows, now, net, taste, (r + 5 : U32), next, posts), who, rows, (now + 50 : U32), seen, net, taste, seed)
 
 def opening(+hero: U32, ms: List<&2, H.Mob>, seed: U32) -> H.World:
   +r = G.mix(seed)
@@ -656,5 +672,5 @@ def opening(+hero: U32, ms: List<&2, H.Mob>, seed: U32) -> H.World:
     H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{}, ms}
 
 # steps: length of the hunt in 50 ms steps.
-def start(steps: Nat, +rows: List<&2, U32>, hero: U32, ms: List<&2, H.Mob>, who: U32, +net: G.Net, +seed: U32) -> Table:
-  hunt(steps, Table{H.Live{fresh(rows), opening(hero, price_all(ms, net), seed)}, 0, Nil{}}, who, rows, 0, 0, net, seed)
+def start(steps: Nat, +rows: List<&2, U32>, hero: U32, ms: List<&2, H.Mob>, who: U32, +net: G.Net, taste: Taste, +seed: U32) -> Table:
+  hunt(steps, Table{H.Live{fresh(rows), opening(hero, price_all(ms, net), seed)}, 0, Nil{}}, who, rows, 0, 0, net, taste, seed)

@@ -1,7 +1,7 @@
 // A situation: a 32x32 piece of a real map, the mage in the middle, mobs drawn by the map's own spawn numbers.
 import{MAPS,KINDS}from'./data.js';
 import{mob}from'./engine.js';
-const CROWD=[[1,48],[2,26],[3,13],[4,8],[6,5]];
+import{CROWD,MAP,MOB,NET}from'./config.js';
 // Numbers in [0, 1) that depend on the seed alone (mulberry32), so that a fight can be made again from its code.
 export const dice=seed=>()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
 const pick=(pairs,rand)=>{let r=rand()*pairs.reduce((s,p)=>s+p[1],0);for(const[v,w]of pairs)if((r-=w)<0)return v;return pairs[0][0]};
@@ -23,10 +23,9 @@ export const place=(map,count,only,rand=Math.random)=>{const m=MAPS.find(q=>q.na
 export const numbers=async(s,net,ask,prizes)=>({rows:s.rows,mage:s.mage,mobs:await Promise.all(s.mobs.map(async q=>{const k=KINDS[q.id].k,key=q.id+':'+net;
   if(!prizes.has(key))prizes.set(key,ask(`0 ${net.join(' ')} ${k.slice(0,9).join(' ')}`).then(l=>+l[0]));return mob(k,await prizes.get(key),q.x,q.y)}))});
 
-// The wall's fight number `seed`: Stings in the sewer. Everything in it follows from the seed.
-export const NET=[60,80,5,300];
-export const fight=async(seed,ask,prizes)=>numbers(place('gl_sew03',0,1207,dice(seed)),NET,ask,prizes);
+// The wall's fight number `seed`. Everything in it follows from the seed and config.js.
+export const fight=async(seed,ask,prizes)=>numbers(place(MAP,0,MOB,dice(seed)),NET,ask,prizes);
 // The code of a fight: which build of the core and the engine, and which seed. Another build may play it differently.
-export const BUILD_FILES=['core.mjs','engine.js','scene.js','data.js'];
+export const BUILD_FILES=['core.mjs','config.js','engine.js','scene.js','data.js'];
 export const code=(build,seed)=>build+'-'+seed.toString(16).padStart(8,'0');
 export const parse=t=>{const m=/([0-9a-f]{4})-([0-9a-f]{8})/i.exec(t);return m&&{build:m[1].toLowerCase(),seed:parseInt(m[2],16)}};

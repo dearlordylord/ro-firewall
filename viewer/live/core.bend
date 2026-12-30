@@ -11,7 +11,7 @@ import ../../src/pilot.bend as P
 #   0 NET BREED                          what a kind of mob is worth to this mage
 #   1 NOW VIEW NEXT LIMIT SEED NET STATE  run the exchange until the mage must choose, or until LIMIT
 #   2 STATE                              the moves a player could make now
-#   3 SAMPLES NOW SEED NET N I.. STATE  how N moves do, as sums over the samples
+#   3 SAMPLES NOW SEED NET TASTE N I.. STATE  how N moves do, as sums over the samples
 #   4 I NOW SEED NET STATE             make move I
 
 type Read is Data:
@@ -194,15 +194,15 @@ def moves(r: Read) -> IO(Unit):
     case Read{+s, rows}:
       IO.print(nums(ids(P.sift(P.all(997n, 996), P.Sieve{P.fresh(rows), Nil{}}, P.here_of(s), P.alone(s)))))
 
-def judge.go(r: Read, chosen: List<&2, U32>, n: U32, now: U32, seed: U32, net: G.Net) -> IO(Unit):
+def judge.go(r: Read, chosen: List<&2, U32>, n: U32, now: U32, seed: U32, net: G.Net, taste: P.Taste) -> IO(Unit):
   match r:
     case Read{s, rows}:
-      IO.print(nums(sums(P.leaf(cands(chosen), P.Judged{P.fresh(rows), P.Cand{0, 0}}, True{}, U32.to_nat(n), s, now, P.believed(net), seed))))
+      IO.print(nums(sums(P.leaf(cands(chosen), P.Judged{P.fresh(rows), P.Cand{0, 0}}, True{}, U32.to_nat(n), s, now, P.believed(net), taste, seed))))
 
-def judge(g: Got<List<&2, U32>>, n: U32, now: U32, seed: U32, net: G.Net) -> IO(Unit):
+def judge(g: Got<List<&2, U32>>, n: U32, now: U32, seed: U32, net: G.Net, taste: P.Taste) -> IO(Unit):
   match g:
     case Got{chosen, rest}:
-      judge.go(state(rest), chosen, n, now, seed, net)
+      judge.go(state(rest), chosen, n, now, seed, net, taste)
 
 def acted(t: P.Table) -> IO(Unit):
   match t:
@@ -237,8 +237,8 @@ def serve(xs: List<&2, U32>) -> IO(Unit):
       go_on(state(rest), now, view, next, limit, seed, G.Net{b, j, q, k})
     case Con{2, rest}:
       moves(state(rest))
-    case Con{3, Con{n, Con{now, Con{seed, Con{b, Con{j, Con{q, Con{k, Con{count, rest}}}}}}}}}:
-      judge(split(U32.to_nat(count), rest, Nil{}), n, now, seed, G.Net{b, j, q, k})
+    case Con{3, Con{n, Con{now, Con{seed, Con{b, Con{j, Con{q, Con{k, Con{habit, Con{price, Con{walk, Con{count, rest}}}}}}}}}}}}:
+      judge(split(U32.to_nat(count), rest, Nil{}), n, now, seed, G.Net{b, j, q, k}, P.Taste{habit, price, walk})
     case Con{4, Con{i, Con{now, Con{seed, Con{b, Con{j, Con{q, Con{k, rest}}}}}}}}:
       act(state(rest), i, now, seed, G.Net{b, j, q, k})
     case _:

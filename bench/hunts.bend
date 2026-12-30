@@ -38,7 +38,7 @@ def result(t: P.Table) -> String:
 def play(s: S.Scene, steps: Nat, who: U32, seed: U32) -> String:
   match s:
     case S.Scene{rows, hero, ms}:
-      result(P.start(steps, rows, hero, ms, who, net(), seed))
+      result(P.start(steps, rows, hero, ms, who, net(), P.usual(), seed))
 
 def go(n: Nat, +i: U32, +steps: Nat, +who: U32, +seed: U32) -> IO(Unit):
   match n:
