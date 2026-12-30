@@ -21,7 +21,7 @@ export const verdict=s=>!s.h.hp?'loss':s.ms.some(m=>!m.hp)?'win':'pass';
 
 // scene: {rows, mage: cell, mobs: [numbers]}; net: [base, jitter, percent, spike]; ask(text) -> lines
 export class Hunt{
-  constructor(scene,net,seed,ask,effort=EFFORT,taste=TASTE){const r=mix(seed);Object.assign(this,{effort,taste:[taste.habit,taste.spare,taste.sp,taste.step].join(' '),rows:scene.rows,net:net.join(' '),seed,ask,frames:[],shots:[],views:[],over:false,stopped:false,now:0,view:0,next:0,busy:0});
+  constructor(scene,net,seed,ask,effort=EFFORT,taste=TASTE){const r=mix(seed);Object.assign(this,{effort,taste:[taste.habit,taste.spare,taste.sp,taste.step,taste.roam].join(' '),rows:scene.rows,net:net.join(' '),seed,ask,frames:[],shots:[],views:[],over:false,stopped:false,now:0,view:0,next:0,busy:0});
     this.state=[0,r%100,(r>>>8)%100,...MAGE(scene.mage),NEVER,0,NEVER,0,NEVER,0,0,scene.mobs.length,...scene.mobs.flat()];this.frames.push(read(this.state))}
   get ready(){return this.over?Infinity:this.frames.length?this.now-1200:0}
   async step(){

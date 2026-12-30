@@ -29,6 +29,8 @@ Rules for the work:
 - [ ] Other casts: cold and lightning bolts for mobs that fire does not hurt, then Storm Gust.
 - [x] DEX of the mage, a setting.
 - [ ] Trains: pull several mobs into one line. Measure mobs hit per wall.
+- [ ] Use the whole wall: hits per Fire Wall (36 at most) are about 6 with one Sting, 8 to 12 with several.
+- [ ] Compact fights: a price per cell walked in a fight cut the span from 8.6 to 6.3 cells. Crowds still sprawl, because the mage takes them one by one. New mobs coming from outside are not modelled.
 - [ ] A second and third wall for a crowd. Placing the next one is walking and positioning too.
 - [ ] Do not wake neighbours: asleep mobs nearby stay asleep unless wanted.
 - [ ] Where to retreat: dead ends, corners, corridors.

@@ -15,6 +15,7 @@ export const TASTE={
   spare:1500, // how much a Fire Wall must bring when another one already stands before the mob
   sp:10,     // the price of one SP: a Fire Wall that burns nobody costs 40 of these
   step:60,   // the price of one walk
+  roam:500,  // the price of one cell walked while a mob is after the mage: a sprawling fight gathers more mobs
 };
 
 // How hard it thinks. first and again: rounds of [samples, how many moves stay], each looks harder at fewer moves.

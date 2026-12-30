@@ -237,8 +237,8 @@ def serve(xs: List<&2, U32>) -> IO(Unit):
       go_on(state(rest), now, view, next, limit, seed, G.Net{b, j, q, k})
     case Con{2, rest}:
       moves(state(rest))
-    case Con{3, Con{n, Con{now, Con{seed, Con{b, Con{j, Con{q, Con{k, Con{habit, Con{spare, Con{price, Con{walk, Con{count, rest}}}}}}}}}}}}}:
-      judge(split(U32.to_nat(count), rest, Nil{}), n, now, seed, G.Net{b, j, q, k}, P.Taste{habit, spare, price, walk})
+    case Con{3, Con{n, Con{now, Con{seed, Con{b, Con{j, Con{q, Con{k, Con{habit, Con{spare, Con{price, Con{walk, Con{roam, Con{count, rest}}}}}}}}}}}}}}:
+      judge(split(U32.to_nat(count), rest, Nil{}), n, now, seed, G.Net{b, j, q, k}, P.Taste{habit, spare, price, walk, roam})
     case Con{4, Con{i, Con{now, Con{seed, Con{b, Con{j, Con{q, Con{k, rest}}}}}}}}:
       act(state(rest), i, now, seed, G.Net{b, j, q, k})
     case _:

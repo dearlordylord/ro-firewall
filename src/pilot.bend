@@ -306,12 +306,12 @@ def play(a: Array<U32>, s: H.World, +limit: U32, from: U32, lag: U32) -> H.Live:
 
 # habit: how much better another Fire Wall must be before the mage gives up the classic one, straight and along
 # the way the mob will come. spare: how much a Fire Wall must bring when another one already stands before the mob.
-# sp: the price of one SP, so a wasted Fire Wall costs 40 of these. step: of one walk.
+# sp: the price of one SP, so a wasted Fire Wall costs 40 of these. step: of one walk. roam: of one cell walked while a mob is after the mage.
 type Taste is Data:
-  Taste{habit: U32, spare: U32, sp: U32, step: U32}
+  Taste{habit: U32, spare: U32, sp: U32, step: U32, roam: U32}
 
 def usual() -> Taste:
-  Taste{1000, 1500, 10, 60}
+  Taste{1000, 1500, 10, 60, 500}
 
 # --- what a position is worth ---
 
@@ -440,11 +440,24 @@ def style(p: Plan, s: H.World, habit: U32, spare: U32) -> U32:
       +foe = nearest(ms, 0, x, y)
       A.pick(U32.is_eq(c2, H.none()) || H.is_bolt(to2), 0, (A.pick(classic(foe, from, to2), 0, habit) + A.pick(covered(fs, foe, x, y, t), spare, 0) : U32))
 
-# A small price for every walk, so that the mage stands still unless moving is worth something.
-def legwork(p: Plan, price: U32) -> U32:
+# How far a walk click goes.
+def cells(c: U32, +from: U32, +to: U32) -> U32:
+  A.pick(U32.is_eq(c, H.none()), 0, H.dist(H.cx(from), H.cy(from), H.cx(to), H.cy(to)))
+
+def chased(s: H.World) -> Bool:
+  match s:
+    case H.World{_, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _, _, _}, _, _, ms}:
+      U32.is_ne(eta_of(nearest(ms, 0, x, y)), H.none())
+
+# A small price for every walk, so that the mage stands still unless moving is worth something, and in a fight
+# one for every cell: whoever runs about gathers mobs from beyond the edge of this little world.
+def legwork(p: Plan, +s: H.World, step: U32, roam: U32) -> U32:
   match p:
-    case Plan{c1, _, _, _, c3, _}:
-      ((A.pick(U32.is_eq(c1, H.none()), 0, 1) + A.pick(U32.is_eq(c3, H.none()), 0, 1) : U32) * price : U32)
+    case Plan{+c1, +to1, _, _, +c3, to3}:
+      +here = here_of(s)
+      +mid = A.pick(U32.is_eq(c1, H.none()), here, to1)
+      walks = ((A.pick(U32.is_eq(c1, H.none()), 0, 1) + A.pick(U32.is_eq(c3, H.none()), 0, 1) : U32) * step : U32)
+      (walks + A.pick(chased(s), ((cells(c1, here, to1) + cells(c3, mid, to3) : U32) * roam : U32), 0) : U32)
 
 def less(r: Array<U32> & U32, n: U32) -> Array<U32> & U32:
   match r:
@@ -460,10 +473,10 @@ def valued(price: U32, l: H.Live, limit: U32) -> Array<U32> & U32:
 # One future after one move, seen from the view s at client time now. The clock phases are unknown and drawn.
 def imagine(a: Array<U32>, +s: H.World, +now: U32, m: Next, +net: G.Net, taste: Taste, +seed: U32) -> Array<U32> & U32:
   match m taste:
-    case Next{_, from, +p} Taste{habit, spare, price, step}:
+    case Next{_, from, +p} Taste{habit, spare, price, step, roam}:
       +r = G.mix(seed)
       mail = ship(p, now, G.delay(net, G.mix((seed + 1 : U32))), G.delay(net, G.mix((seed + 2 : U32))), G.delay(net, G.mix((seed + 3 : U32))))
-      less(valued(price, play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net)), (now + horizon() : U32)), (legwork(p, step) + style(p, s, habit, spare) : U32))
+      less(valued(price, play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net)), (now + horizon() : U32)), (legwork(p, s, step, roam) + style(p, s, habit, spare) : U32))
 
 type Cand is Data:
   Cand{i: U32, sum: U32}

@@ -1,4 +1,5 @@
 import Base
+import ../src/astar.bend as A
 import ../src/hunt.bend as H
 import ../src/agent.bend as G
 import ../src/scenes.bend as S
@@ -25,6 +26,20 @@ def fates(ms: List<&2, H.Mob>) -> String:
     case Con{H.Mob{H.Breed{id, _, _, _, _, _, _, _, _, _}, _, _, _, _, _, _, _, _, _, _, _, awake, hp}, rest}:
       fates.go(U32.is_eq(hp, 0), U32.is_eq(awake, 1), id) ++ fates(rest)
 
+# When the last mob to die died, 0 if none did. A dead mob keeps that time in `wait`.
+def last_kill(ms: List<&2, H.Mob>) -> U32:
+  match ms:
+    case Nil{}:
+      0
+    case Con{H.Mob{_, _, _, _, _, _, _, _, _, _, _, wait, _, hp}, rest}:
+      U32.max(A.pick(U32.is_eq(hp, 0), wait, 0), last_kill(rest))
+
+# SP spent and the time of the last kill in ms.
+def spent(s: H.World) -> String:
+  match s:
+    case H.World{_, _, _, H.Hero{_, _, _, _, _, _, _, _, _, _, _, sp, _, _}, _, _, ms}:
+      " sp " ++ U32.show((800 - sp : U32)) ++ " last " ++ U32.show(last_kill(ms))
+
 def line(s: H.World) -> String:
   match s:
     case H.World{t, _, _, H.Hero{_, _, _, _, _, _, _, _, _, _, hp, _, _, _}, _, _, +ms}:
@@ -32,8 +47,8 @@ def line(s: H.World) -> String:
 
 def result(t: P.Table) -> String:
   match t:
-    case P.Table{H.Live{_, s}, _, posts}:
-      line(s) ++ " moves " ++ Nat.show(List.length(&2, P.Post, posts))
+    case P.Table{H.Live{_, +s}, _, posts}:
+      line(s) ++ " moves " ++ Nat.show(List.length(&2, P.Post, posts)) ++ spent(s)
 
 def play(s: S.Scene, steps: Nat, who: U32, seed: U32) -> String:
   match s:
