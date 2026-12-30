@@ -82,7 +82,7 @@ const paint=(b,x0,y0,W,H,dpr)=>{g.save();g.beginPath();g.rect(x0,y0,W,H);g.clip(
     s.fs.forEach((q,j)=>{if(q.n>0&&q.until>t)items.push([q.y-.1,()=>flame(X(q.x),Y(q.y)+z*.42,z,q.n/12,t/90+j*2)])});
     s.ms.forEach((m,j)=>items.push(m.hp>0?[ms[j][1],()=>{sting(X(ms[j][0]),Y(ms[j][1]),z,ms[j][2],m.awake);bar(X(ms[j][0]),Y(ms[j][1])-z*.95,z*1.1,m.hp/m.max,'#ff5b5b')}]:[99,()=>{g.fillStyle='rgba(20,14,10,.6)';g.beginPath();g.ellipse(X(m.x),Y(m.y),z*.45,z*.2,0,0,7);g.fill()}]));
     items.sort((a,q)=>q[0]-a[0]).forEach(q=>q[1]());
-    if(b.done){const p=Math.min(1,b.done/BLINK),a=calm?.45:.62*Math.abs(Math.cos(p*Math.PI*3))*(1-p*.35),col=COLOR[b.end];g.fillStyle=`rgba(${col},${a})`;g.fillRect(x0,y0,W,H);g.strokeStyle=`rgb(${col})`;g.lineWidth=5;g.strokeRect(x0+2.5,y0+2.5,W-5,H-5)}}
+    if(b.done){const p=Math.min(1,b.done/BLINK),a=calm?.45:p*p,col=COLOR[b.end];g.fillStyle=`rgba(${col},${a*.75})`;g.fillRect(x0,y0,W,H);g.strokeStyle=`rgba(${col},${a})`;g.lineWidth=5;g.strokeRect(x0+2.5,y0+2.5,W-5,H-5)}}
   if(h&&(b.held||only)){const t=h.code;g.font='700 '+Math.max(13,Math.min(22,W/11))+'px Rubik,sans-serif';g.textAlign='center';const w=g.measureText(t).width+20;g.fillStyle='#0e171ce0';g.fillRect(x0+W/2-w/2,y0+H-46,w,38);g.fillStyle='#fff';g.fillText(t,x0+W/2,y0+H-20)}
   g.restore()};
 // A click holds a fight and copies its code; another lets it go on. A click on a counter copies the codes behind it.
@@ -90,6 +90,7 @@ const copy=async(text,what)=>{try{await navigator.clipboard.writeText(text)}catc
 c.onclick=e=>{if(!boards.length)return;const{k,r}=grid(boards.length),q=c.getBoundingClientRect(),b=boards[Math.floor((e.clientY-q.top)/(q.height/r))*k+Math.floor((e.clientX-q.left)/(q.width/k))];if(!b?.hunt)return;b.held=!b.held;if(b.held)copy(b.hunt.code,'Код скопирован: '+b.hunt.code)};
 for(const r of['win','pass','loss'])$(r).parentElement.onclick=()=>{const a=ended[r];if(a.length)copy(a.join('\n'),`Скопировано кодов: ${a.length}`)};
 addEventListener('hashchange',()=>location.reload());
+// The end of a fight: the colour comes in once, slowly, then the next fight begins.
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 // --- how many fights ---
