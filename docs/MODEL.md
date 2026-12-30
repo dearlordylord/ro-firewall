@@ -15,6 +15,8 @@ Mechanics come from rAthena commit 1c33058; hits per fire cell follow the iRO wi
 - A fire cell is skipped when it lies on a map wall, or when a map wall stands between it and the mage. At a corner only a part of the Fire Wall may appear. Charges are shared by all mobs.
 - Three cells in a line for a straight cast, five for a diagonal one.
 
+Fire Bolt: range 9 and a clear shot, asked when the cast begins and again when it ends; 700 ms and one hit per level; a hit takes 100% MATK, twice a Fire Wall hit; SP 10 + 2 per level; no other cast for 800 + 200 ms per level after it, walking is free after 300 ms. The mob stops on the nearest cell and is not thrown back (`damage_walk_delay: 0`). Simplified: the damage comes at the end of the cast, without the short delay of the caster's motion, and DEX does not shorten any cast.
+
 ## Corrections from the review
 
 In `duel.bend` except where marked.

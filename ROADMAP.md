@@ -20,12 +20,14 @@ Rules for the work:
 ## Left over from the agent for real maps
 - [x] A fixed rule that can hunt one mob. On open ground it kills a Sting 16 times of 16 unhurt, a Cramp always but gets bitten, and always dies to a Gargoyle.
 - [x] Scenes with a real crowd: mostly one mob, then 2, 3, 4, seldom 6. Spawn density agrees: 1.0 to 1.3 mobs per screen.
-- [ ] Spare Fire Walls: about one in six never burns anything.
+- [x] Spare Fire Walls: on the wall of fights about one in 20 never burns anything.
 - [ ] Dies in about 6 of 100 random situations, mostly to crowds, Gargoyles nearby, and the fast Matyr.
 - **Stop when** it clearly beats the rule on scenes with walls, or after two rounds of tuning.
 
 ## Next
-- [ ] Casting into the mobs while the wall holds them: that is what the wall is for. Bolts first, then Storm Gust; SP.
+- [x] Fire Bolt into the mobs while the wall holds them: that is what the wall is for. Levels 1, 3, 5, 7, 10.
+- [ ] Other casts: cold and lightning bolts for mobs that fire does not hurt, then Storm Gust.
+- [ ] DEX of the mage: cast times are the plain ones of the skill table for now.
 - [ ] Trains: pull several mobs into one line. Measure mobs hit per wall.
 - [ ] A second and third wall for a crowd. Placing the next one is walking and positioning too.
 - [ ] Do not wake neighbours: asleep mobs nearby stay asleep unless wanted.
@@ -35,7 +37,7 @@ Rules for the work:
 ## Raised at the start, still open
 - [ ] Camera rotation and misclicks, as an error on the clicked cell.
 - [ ] The mob drawn off its real tile: the client's own guess of movement, not only a delayed picture.
-- [ ] Mobs do not share a cell; asleep mobs wander; a mob loses its target.
+- [ ] Mobs do not share a cell; asleep mobs wander. A mob gives up when it has no way to the mage, but not yet by distance.
 - [ ] Moving view: the 32x32 window follows the mage across the whole map.
 
 ## Finale

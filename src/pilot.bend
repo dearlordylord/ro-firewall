@@ -144,8 +144,35 @@ def eta_of(m: Near) -> U32:
     case Near{eta, _, _, _, _, _}:
       eta
 
-# 0: fire, 1: run from the fighter, 2: go hunting, 3: run from the shooter, 4: wait.
-def rule.go(kind: U32, a: Array<U32>, here: U32, foe: Near, gun: Near, prey: Near) -> Planned:
+# A mob to shoot at: how far it is, its place in the list, and how many bolts would kill it.
+type Mark is Data:
+  Mark{far: U32, k: U32, need: U32}
+
+def better(a: Mark, b: Mark) -> Mark:
+  match a b:
+    case Mark{+fa, ka, na} Mark{+fb, kb, nb}:
+      +c = (fa <= fb : U32)
+      Mark{A.pick(c, fa, fb), A.pick(c, ka, kb), A.pick(c, na, nb)}
+
+# The nearest awake mob that fire hurts and a bolt reaches.
+def mark(ms: List<&2, H.Mob>, +k: U32, +px: U32, +py: U32) -> Mark:
+  match ms:
+    case Nil{}:
+      Mark{H.none(), 0, 0}
+    case Con{H.Mob{H.Breed{_, _, _, _, _, _, +burnt, _, _, _}, x, y, _, _, _, _, _, _, _, _, _, awake, +hp}, rest}:
+      +far = H.dist(x, y, px, py)
+      fit = (hp > 0 : U32) && (burnt > 0 : U32) && U32.is_eq(awake, 1) && (far <= H.bolt_range() : U32)
+      +hit = (U32.max(burnt, 1) * 2 : U32)
+      better(Mark{A.pick(fit, far, H.none()), k, ((hp + hit - 1 : U32) / hit : U32)}, mark(rest, (k + 1 : U32), px, py))
+
+# A short bolt, three hits at most: the fire must hold the mob until the cast ends.
+def shoot(a: Array<U32>, m: Mark, free: Bool) -> Planned:
+  match m:
+    case Mark{far, k, need}:
+      Planned{a, Plan{H.none(), 0, A.pick(free && U32.is_ne(far, H.none()), 0, H.none()), H.bolt_at(k, U32.min(need, 3)), H.none(), 0}}
+
+# 0: fire, 1: run from the fighter, 2: go hunting, 3: run from the shooter, 4: wait, 5: shoot at what the fire holds.
+def rule.go(kind: U32, a: Array<U32>, here: U32, foe: Near, gun: Near, prey: Near, aim: Mark, free: Bool) -> Planned:
   match kind:
     case 0:
       wall_off(a, here, foe)
@@ -155,6 +182,8 @@ def rule.go(kind: U32, a: Array<U32>, here: U32, foe: Near, gun: Near, prey: Nea
       approach(a, here, prey)
     case 3:
       flee(a, here, gun)
+    case 5:
+      shoot(a, aim, free)
     case _:
       Planned{a, rest()}
 
@@ -177,9 +206,9 @@ def speed_of(m: Near) -> U32:
 
 # The fire must stand while the mob is still four steps away. lag: from what happens on the server
 # to the arrival of the answer.
-def rule(a: Array<U32>, s: H.World, lag: U32) -> Planned:
+def rule(a: Array<U32>, s: H.World, +lag: U32) -> Planned:
   match s:
-    case H.World{+t, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _}, _, +fs, +ms}:
+    case H.World{+t, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, sp, cool}, _, +fs, +ms}:
       +foe = nearest(ms, 0, x, y)
       +gun = nearest(ms, 1, x, y)
       +prey = nearest(ms, 2, x, y)
@@ -187,8 +216,8 @@ def rule(a: Array<U32>, s: H.World, lag: U32) -> Planned:
       soon = (eta_of(foe) < 950 + lag + speed_of(foe) * 4 : U32)
       quiet = U32.is_eq(eta_of(foe), H.none())
       safe = covered(fs, foe, x, y, t)
-      kind = A.pick(soon, A.pick(safe, 4, A.pick(full, 1, 0)), A.pick(Bool.not(quiet), 4, A.pick(U32.is_ne(eta_of(prey), H.none()), 2, A.pick(U32.is_ne(eta_of(gun), H.none()), 3, 4))))
-      rule.go(kind, a, W.at(x, y), foe, gun, prey)
+      kind = A.pick(soon, A.pick(safe, 5, A.pick(full, 1, 0)), A.pick(Bool.not(quiet), 4, A.pick(U32.is_ne(eta_of(prey), H.none()), 2, A.pick(U32.is_ne(eta_of(gun), H.none()), 3, 4))))
+      rule.go(kind, a, W.at(x, y), foe, gun, prey, mark(ms, 0, x, y), (sp >= 16 : U32) && (t + lag >= cool : U32))
 
 # --- clicks to arrivals ---
 
@@ -218,7 +247,7 @@ def post(s: H.World, m: H.Mail) -> H.World:
 # a finished cast the walking lock is on, which tells the two apart.
 def ready(s: H.World) -> Bool:
   match s:
-    case H.World{+t, _, _, H.Hero{_, _, _, _, len, _, _, cast, _, lock, _, _}, H.Mail{a1, _, a2, _, +a3, _}, _, _}:
+    case H.World{+t, _, _, H.Hero{_, _, _, _, len, _, _, cast, _, lock, _, _, _}, H.Mail{a1, _, a2, _, +a3, _}, _, _}:
       free = U32.is_eq(cast, H.none()) && U32.is_eq(a1, H.none()) && U32.is_eq(a2, H.none())
       broken = (lock <= t : U32) && U32.is_ne(a3, H.none()) && (a3 > t + 150 : U32)
       free && ((U32.is_eq(len, 0) && U32.is_eq(a3, H.none())) || broken)
@@ -275,12 +304,13 @@ def play(a: Array<U32>, s: H.World, +limit: U32, from: U32, lag: U32) -> H.Live:
 # --- tastes: what may be set from outside, in points of experience ---
 
 # habit: how much better another Fire Wall must be before the mage gives up the classic one, straight and along
-# the way the mob will come. sp: the price of one SP, so a wasted Fire Wall costs 40 of these. step: of one walk.
+# the way the mob will come. spare: how much a Fire Wall must bring when another one already stands before the mob.
+# sp: the price of one SP, so a wasted Fire Wall costs 40 of these. step: of one walk.
 type Taste is Data:
-  Taste{habit: U32, sp: U32, step: U32}
+  Taste{habit: U32, spare: U32, sp: U32, step: U32}
 
 def usual() -> Taste:
-  Taste{500, 10, 60}
+  Taste{1000, 1500, 10, 60}
 
 # --- what a position is worth ---
 
@@ -312,12 +342,13 @@ def value.go(price: U32, k: Tally, +hp: U32, sp: U32, t: U32) -> U32:
 # One million is "nothing happened". Dying later is better than dying sooner.
 def value(price: U32, s: H.World) -> U32:
   match s:
-    case H.World{+t, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, hp, sp}, _, fs, ms}:
+    case H.World{+t, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, hp, sp, cool}, _, fs, ms}:
       value.go(price, tally(ms, x, y, Tally{0, 0, 0}, fs, t), hp, sp, t)
 
 # --- the search ---
 
-# 1024 next moves. The rule's own move, waits, plain walks, a cast from here, a walk and a cast.
+# 1057 next moves. A cast from here, a walk and a cast, plain walks, waits, the rule's own move, and from 997 on
+# a bolt of one of five levels at one of the first twelve mobs.
 def second(+i: U32) -> U32:
   A.pick(U32.is_eq(i, 0), 1, A.pick(U32.is_eq(i, 1), 2, A.pick(U32.is_eq(i, 2), 3, 5)))
 
@@ -341,6 +372,12 @@ def walk_cast(+i: U32, here: U32) -> Plan:
 type Next is Data:
   Next{own: Bool, from: U32, p: Plan}
 
+def moves_known() -> U32:
+  1057
+
+def bolt_level(+j: U32) -> U32:
+  A.pick((j < 4 : U32), (j * 2 + 1 : U32), 10)
+
 def move.go(kind: U32, +i: U32, here: U32) -> Next:
   match kind:
     case 0:
@@ -351,15 +388,17 @@ def move.go(kind: U32, +i: U32, here: U32) -> Next:
       Next{False{}, 0, Plan{0, off(here, (i .&. 7 : U32), A.pick((i < 986 : U32), 3, 6)), H.none(), 0, H.none(), 0}}
     case 3:
       Next{False{}, A.pick(U32.is_eq(i, 994), 300, 3000), rest()}
-    case _:
+    case 4:
       Next{True{}, 0, rest()}
+    case _:
+      Next{False{}, 0, Plan{H.none(), 0, 0, H.bolt_at(((i - 997 : U32) / 5 : U32), bolt_level(((i - 997 : U32) % 5 : U32))), H.none(), 0}}
 
 def move(+i: U32, here: U32) -> Next:
-  move.go(A.pick((i < 594 : U32), 0, A.pick((i < 978 : U32), 1, A.pick((i < 994 : U32), 2, A.pick((i < 996 : U32), 3, 4)))), i, here)
+  move.go(A.pick((i < 594 : U32), 0, A.pick((i < 978 : U32), 1, A.pick((i < 994 : U32), 2, A.pick((i < 996 : U32), 3, A.pick(U32.is_eq(i, 996), 4, 5))))), i, here)
 
 def here_of(s: H.World) -> U32:
   match s:
-    case H.World{_, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, _, _}, _, _, _}:
+    case H.World{_, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, _, _, _}, _, _, _}:
       W.at(x, y)
 
 def with_phases(s: H.World, pf: U32, pa: U32) -> H.World:
@@ -377,18 +416,22 @@ def round_trip(n: G.Net) -> U32:
 def horizon() -> U32:
   24000
 
+# Straight, along the way the mob will come, and not behind the mage as the mob sees it.
 def classic(foe: Near, +from: U32, +aim: U32) -> Bool:
   match foe:
-    case Near{_, _, _, _, tx, ty}:
+    case Near{_, _, _, _, +tx, +ty}:
       +tall = (A.gap(tx, H.cx(from)) <= A.gap(ty, H.cy(from)) : U32)
       +d = H.bearing(H.cx(from), H.cy(from), H.cx(aim), H.cy(aim))
-      U32.is_eq(d, 2) && tall || U32.is_eq(d, 6) && tall || U32.is_eq(d, 0) && Bool.not(tall) || U32.is_eq(d, 4) && Bool.not(tall)
+      ahead = (H.dist(H.cx(aim), H.cy(aim), tx, ty) <= H.dist(H.cx(from), H.cy(from), tx, ty) : U32)
+      ahead && (U32.is_eq(d, 2) && tall || U32.is_eq(d, 6) && tall || U32.is_eq(d, 0) && Bool.not(tall) || U32.is_eq(d, 4) && Bool.not(tall))
 
-def style(p: Plan, s: H.World, habit: U32) -> U32:
+# What a Fire Wall must bring beyond its SP. A bolt, or no cast, is free of this.
+def style(p: Plan, s: H.World, habit: U32, spare: U32) -> U32:
   match p s:
-    case Plan{c1, to1, c2, to2, _, _} H.World{_, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _}, _, _, ms}:
-      from = A.pick(U32.is_eq(c1, H.none()), W.at(x, y), to1)
-      A.pick(U32.is_eq(c2, H.none()) || classic(nearest(ms, 0, x, y), from, to2), 0, habit)
+    case Plan{c1, to1, c2, +to2, _, _} H.World{t, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _, _}, _, fs, ms}:
+      +from = A.pick(U32.is_eq(c1, H.none()), W.at(x, y), to1)
+      +foe = nearest(ms, 0, x, y)
+      A.pick(U32.is_eq(c2, H.none()) || H.is_bolt(to2), 0, (A.pick(classic(foe, from, to2), 0, habit) + A.pick(covered(fs, foe, x, y, t), spare, 0) : U32))
 
 # A small price for every walk, so that the mage stands still unless moving is worth something.
 def legwork(p: Plan, price: U32) -> U32:
@@ -410,10 +453,10 @@ def valued(price: U32, l: H.Live, limit: U32) -> Array<U32> & U32:
 # One future after one move, seen from the view s at client time now. The clock phases are unknown and drawn.
 def imagine(a: Array<U32>, +s: H.World, +now: U32, m: Next, +net: G.Net, taste: Taste, +seed: U32) -> Array<U32> & U32:
   match m taste:
-    case Next{_, from, +p} Taste{habit, price, step}:
+    case Next{_, from, +p} Taste{habit, spare, price, step}:
       +r = G.mix(seed)
       mail = ship(p, now, G.delay(net, G.mix((seed + 1 : U32))), G.delay(net, G.mix((seed + 2 : U32))), G.delay(net, G.mix((seed + 3 : U32))))
-      less(valued(price, play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net)), (now + horizon() : U32)), (legwork(p, step) + style(p, s, habit) : U32))
+      less(valued(price, play(a, post(with_phases(s, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32)), mail), (now + horizon() : U32), (now + from : U32), round_trip(net)), (now + horizon() : U32)), (legwork(p, step) + style(p, s, habit, spare) : U32))
 
 type Cand is Data:
   Cand{i: U32, sum: U32}
@@ -500,11 +543,72 @@ def second_click(r: Array<U32> & Bool, c2: U32, to2: U32, c3: U32, to3: U32) -> 
     case Tuple{a, ok}:
       third_click(third(clickable(a, c2, to2), ok), c3, to3)
 
-# Clicks go to free cells only, and nobody casts a Fire Wall when no mob is after the mage.
-def sound(a: Array<U32>, m: Next, quiet: Bool) -> Array<U32> & Bool:
+# Is a bolt of this level worth casting at mob n: fire hurts it, and the next lower level would not kill it?
+def hurts(n: Nat, ms: List<&2, H.Mob>, +level: U32) -> Bool:
+  match n ms:
+    case _ Nil{}:
+      False{}
+    case 0n Con{H.Mob{H.Breed{_, _, _, _, _, _, +burnt, _, _, _}, _, _, _, _, _, _, _, _, _, _, _, _, hp}, _}:
+      lower = A.pick(U32.is_eq(level, 10), 7, A.pick((level > 1 : U32), (level - 2 : U32), 0))
+      (burnt > 0 : U32) && (burnt * 2 * lower < hp : U32)
+    case 1n+p Con{_, rest}:
+      hurts(p, rest, level)
+
+# Does a Fire Wall at `aim` stand on the mob's side of the cell where the mage will end up?
+def shields(foe: Near, +aim: U32, +end: U32) -> Bool:
+  match foe:
+    case Near{eta, _, _, _, +tx, +ty}:
+      U32.is_eq(eta, H.none()) || (H.dist(H.cx(aim), H.cy(aim), tx, ty) <= H.dist(H.cx(end), H.cy(end), tx, ty) : U32)
+
+def wall_fits(to: U32, end: U32, s: H.World) -> Bool:
+  match s:
+    case H.World{_, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _, _}, _, _, ms}:
+      shields(nearest(ms, 0, x, y), to, end)
+
+# Which casts make sense now. wall: somebody is after the mage and the server would take one more Fire Wall.
+type Casts is Data:
+  Casts{wall: Bool, s: H.World}
+
+# A bolt needs a living mob in range that fire hurts, SP, and the wait after the last bolt nearly over.
+def bolt_fits(+to: U32, s: H.World) -> Bool:
+  match s:
+    case H.World{t, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, _, sp, cool}, _, _, +ms}:
+      H.in_range(to, ms, x, y) && hurts(U32.to_nat(H.target_of(to)), ms, H.level_of(to)) && (sp >= H.cost_of(to) : U32) && (t + 100 >= cool : U32)
+
+def cast_fits(kind: U32, to: U32, end: U32, c: Casts) -> Bool:
+  match kind c:
+    case 0 _:
+      True{}
+    case 1 Casts{wall, s}:
+      wall && wall_fits(to, end, s)
+    case _ Casts{_, s}:
+      bolt_fits(to, s)
+
+def shot(on: Bool, r: Array<U32> & Bool, to: U32, s: H.World) -> Array<U32> & Bool:
+  match on r s:
+    case False{} r _:
+      r
+    case True{} Tuple{a, _} H.World{_, _, _, H.Hero{x, y, _, _, _, _, _, _, _, _, _, _, _}, _, _, ms}:
+      H.bolt_sees(a, to, ms, x, y)
+
+# A bolt that fits must also have a clear shot.
+def aimable(r: Array<U32> & Bool, +to: U32, c: Casts) -> Array<U32> & Bool:
+  match r c:
+    case Tuple{a, ok} Casts{_, s}:
+      +ok = ok
+      shot(ok && H.is_bolt(to), (a, ok), to, s)
+
+def standing(c: Casts) -> U32:
+  match c:
+    case Casts{_, s}:
+      here_of(s)
+
+# Clicks go to free cells only.
+def sound(a: Array<U32>, m: Next, +casts: Casts) -> Array<U32> & Bool:
   match m:
-    case Next{_, _, Plan{c1, to1, +c2, to2, c3, to3}}:
-      third(second_click(clickable(a, c1, to1), c2, to2, c3, to3), Bool.not(quiet) || U32.is_eq(c2, H.none()))
+    case Next{_, _, Plan{+c1, +to1, +c2, +to2, +c3, +to3}}:
+      +kind = A.pick(U32.is_eq(c2, H.none()), 0, A.pick(H.is_bolt(to2), 2, 1))
+      aimable(third(second_click(clickable(a, c1, to1), A.pick(U32.is_eq(kind, 1), c2, H.none()), A.pick(U32.is_eq(kind, 1), to2, 0), c3, to3), cast_fits(kind, to2, A.pick(U32.is_ne(c3, H.none()), to3, A.pick(U32.is_ne(c1, H.none()), to1, standing(casts))), casts)), to2, casts)
 
 def sift.put(r: Array<U32> & Bool, c: Cand, kept: List<&2, Cand>) -> Sieve:
   match r:
@@ -513,19 +617,22 @@ def sift.put(r: Array<U32> & Bool, c: Cand, kept: List<&2, Cand>) -> Sieve:
     case Tuple{a, False{}}:
       Sieve{a, kept}
 
-def sift(cs: List<&2, Cand>, k: Sieve, +here: U32, +quiet: Bool) -> List<&2, Cand>:
+def sift(cs: List<&2, Cand>, k: Sieve, +here: U32, +casts: Casts) -> List<&2, Cand>:
   match cs k:
     case Nil{} Sieve{_, kept}:
       List.reverse(&2, Cand, kept)
     case Con{Cand{+i, sum}, rest} Sieve{a, kept}:
-      sift(rest, sift.put(sound(a, move(i, here), quiet), Cand{i, sum}, kept), here, quiet)
+      sift(rest, sift.put(sound(a, move(i, here), casts), Cand{i, sum}, kept), here, casts)
 
-# No cast makes sense: nobody is after the mage, or the server would refuse it.
+# No Fire Wall makes sense: nobody is after the mage, or the server would refuse it.
 def alone(s: H.World) -> Bool:
   match s:
-    case H.World{t, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, sp}, _, fs, +ms}:
+    case H.World{t, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, sp, cool}, _, fs, +ms}:
       calm = U32.is_eq(eta_of(nearest(ms, 0, x, y)), H.none()) && U32.is_eq(eta_of(nearest(ms, 1, x, y)), H.none())
       calm || (sp < H.fw_cost() : U32) || (H.walls(H.rake(fs, t), 0) >= 3 : U32)
+
+def casts_now(+s: H.World) -> Casts:
+  Casts{Bool.not(alone(s)), s}
 
 def above(a: Cand, b: Cand) -> Bool:
   match a b:
@@ -549,9 +656,9 @@ def best(cs: List<&2, Cand>) -> Cand:
     case Nil{}:
       Cand{996, 0}
 
-# Keep the better quarter and look at it twice as hard: 997 moves twice, 256 four times, 64 eight, 16 sixteen.
+# Keep the better quarter and look at it twice as hard: all moves twice, 256 four times, 64 eight, 16 sixteen.
 def search(+rows: List<&2, U32>, +s: H.World, +now: U32, +net: G.Net, +taste: Taste, +seed: U32) -> Cand:
-  r1 = top(256n, judge(6n, deal(sift(all(997n, 996), Sieve{fresh(rows), Nil{}}, here_of(s), alone(s)), Nil{}, Nil{}), 2n, rows, s, now, net, taste, seed))
+  r1 = top(256n, judge(6n, deal(sift(all(U32.to_nat(moves_known()), (moves_known() - 1 : U32)), Sieve{fresh(rows), Nil{}}, here_of(s), casts_now(s)), Nil{}, Nil{}), 2n, rows, s, now, net, taste, seed))
   r2 = top(64n, judge(5n, deal(r1, Nil{}, Nil{}), 4n, rows, s, now, net, taste, (seed + 1000 : U32)))
   r3 = top(16n, judge(4n, deal(r2, Nil{}, Nil{}), 8n, rows, s, now, net, taste, (seed + 2000 : U32)))
   best(top(1n, judge(4n, deal(r3, Nil{}, Nil{}), 16n, rows, s, now, net, taste, (seed + 3000 : U32))))
@@ -561,7 +668,7 @@ def search(+rows: List<&2, U32>, +s: H.World, +now: U32, +net: G.Net, +taste: Ta
 def lone(k: H.Breed, x: U32, y: U32) -> H.World:
   match k:
     case H.Breed{id, speed, range, delay, bite, +max, burnt, worth, hold, _}:
-      H.World{0, 0, 0, H.Hero{16, 10, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{},
+      H.World{0, 0, 0, H.Hero{16, 10, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800, 0}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{},
         [H.Mob{H.Breed{id, speed, range, delay, bite, max, burnt, worth, hold, 1}, x, y, 0, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 0, max}]}
 
 def field(n: Nat, +y: U32) -> List<&2, U32>:
@@ -609,7 +716,7 @@ type Table is Type:
 # With nobody about, waiting is thought over once a second.
 def pause(s: H.World, m: H.Mail, wait: U32) -> U32:
   match s m:
-    case H.World{_, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _}, _, _, +ms} H.Mail{a1, _, a2, _, _, _}:
+    case H.World{_, _, _, H.Hero{+x, +y, _, _, _, _, _, _, _, _, _, _, _}, _, _, +ms} H.Mail{a1, _, a2, _, _, _}:
       calm = U32.is_eq(eta_of(nearest(ms, 0, x, y)), H.none()) && U32.is_eq(eta_of(nearest(ms, 1, x, y)), H.none())
       still = U32.is_eq(a1, H.none()) && U32.is_eq(a2, H.none())
       A.pick(calm && still, 1000, U32.max(100, U32.min(wait, 300)))
@@ -668,7 +775,7 @@ def hunt(fuel: Nat, t: Table, +who: U32, +rows: List<&2, U32>, +now: U32, view: 
 
 def opening(+hero: U32, ms: List<&2, H.Mob>, seed: U32) -> H.World:
   +r = G.mix(seed)
-  H.World{0, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32), H.Hero{H.cx(hero), H.cy(hero), 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800},
+  H.World{0, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32), H.Hero{H.cx(hero), H.cy(hero), 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800, 0},
     H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{}, ms}
 
 # steps: length of the hunt in 50 ms steps.

@@ -9,7 +9,8 @@ export const NET=[60,80,5,300];
 
 // The tastes of the agent, in points of experience (a Sting is worth 4081).
 export const TASTE={
-  habit:500, // how much better another Fire Wall must be before it gives up the classic one along the mob's way; 0: no habit
+  habit:1000, // how much better another Fire Wall must be before it gives up the classic one along the mob's way; 0: no habit
+  spare:1500, // how much a Fire Wall must bring when another one already stands before the mob
   sp:10,     // the price of one SP: a Fire Wall that burns nobody costs 40 of these
   step:60,   // the price of one walk
 };

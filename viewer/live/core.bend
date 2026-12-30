@@ -21,7 +21,7 @@ type Got<-A: Data> is Data:
   Got{x: A, rest: List<&2, U32>}
 
 def nothing() -> H.World:
-  H.World{0, 0, 0, H.Hero{0, 0, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 0, 0}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{}, Nil{}}
+  H.World{0, 0, 0, H.Hero{0, 0, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 0, 0, 0}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{}, Nil{}}
 
 def split(n: Nat, xs: List<&2, U32>, acc: List<&2, U32>) -> Got<List<&2, U32>>:
   match n xs:
@@ -63,8 +63,8 @@ def finish(f: Fires, t: U32, pf: U32, pa: U32, h: H.Hero, m: H.Mail) -> H.World:
 
 def world(xs: List<&2, U32>) -> H.World:
   match xs:
-    case Con{t, Con{pf, Con{pa, Con{x, Con{y, Con{lo, Con{hi, Con{len, Con{due, Con{step, Con{cast, Con{tc, Con{lock, Con{hp, Con{sp, Con{at1, Con{to1, Con{at2, Con{to2, Con{at3, Con{to3, Con{n, rest}}}}}}}}}}}}}}}}}}}}}}:
-      finish(flames(U32.to_nat(n), rest, Nil{}), t, pf, pa, H.Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp}, H.Mail{at1, to1, at2, to2, at3, to3})
+    case Con{t, Con{pf, Con{pa, Con{x, Con{y, Con{lo, Con{hi, Con{len, Con{due, Con{step, Con{cast, Con{tc, Con{lock, Con{hp, Con{sp, Con{cool, Con{at1, Con{to1, Con{at2, Con{to2, Con{at3, Con{to3, Con{n, rest}}}}}}}}}}}}}}}}}}}}}}}:
+      finish(flames(U32.to_nat(n), rest, Nil{}), t, pf, pa, H.Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, cool}, H.Mail{at1, to1, at2, to2, at3, to3})
     case _:
       nothing()
 
@@ -101,8 +101,8 @@ def mobs_text(ms: List<&2, H.Mob>) -> String:
 
 def world_text(s: H.World) -> String:
   match s:
-    case H.World{t, pf, pa, H.Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp}, H.Mail{at1, to1, at2, to2, at3, to3}, +fs, +ms}:
-      nums([t, pf, pa, x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, at1, to1, at2, to2, at3, to3]) ++ Nat.show(List.length(&2, H.Flame, fs)) ++ " " ++ flames_text(fs) ++ Nat.show(List.length(&2, H.Mob, ms)) ++ " " ++ mobs_text(ms)
+    case H.World{t, pf, pa, H.Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, cool}, H.Mail{at1, to1, at2, to2, at3, to3}, +fs, +ms}:
+      nums([t, pf, pa, x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, cool, at1, to1, at2, to2, at3, to3]) ++ Nat.show(List.length(&2, H.Flame, fs)) ++ " " ++ flames_text(fs) ++ Nat.show(List.length(&2, H.Mob, ms)) ++ " " ++ mobs_text(ms)
 
 # --- requests ---
 
@@ -192,7 +192,7 @@ def cands(xs: List<&2, U32>) -> List<&2, P.Cand>:
 def moves(r: Read) -> IO(Unit):
   match r:
     case Read{+s, rows}:
-      IO.print(nums(ids(P.sift(P.all(997n, 996), P.Sieve{P.fresh(rows), Nil{}}, P.here_of(s), P.alone(s)))))
+      IO.print(nums(ids(P.sift(P.all(U32.to_nat(P.moves_known()), (P.moves_known() - 1 : U32)), P.Sieve{P.fresh(rows), Nil{}}, P.here_of(s), P.casts_now(s)))))
 
 def judge.go(r: Read, chosen: List<&2, U32>, n: U32, now: U32, seed: U32, net: G.Net, taste: P.Taste) -> IO(Unit):
   match r:
@@ -237,8 +237,8 @@ def serve(xs: List<&2, U32>) -> IO(Unit):
       go_on(state(rest), now, view, next, limit, seed, G.Net{b, j, q, k})
     case Con{2, rest}:
       moves(state(rest))
-    case Con{3, Con{n, Con{now, Con{seed, Con{b, Con{j, Con{q, Con{k, Con{habit, Con{price, Con{walk, Con{count, rest}}}}}}}}}}}}:
-      judge(split(U32.to_nat(count), rest, Nil{}), n, now, seed, G.Net{b, j, q, k}, P.Taste{habit, price, walk})
+    case Con{3, Con{n, Con{now, Con{seed, Con{b, Con{j, Con{q, Con{k, Con{habit, Con{spare, Con{price, Con{walk, Con{count, rest}}}}}}}}}}}}}:
+      judge(split(U32.to_nat(count), rest, Nil{}), n, now, seed, G.Net{b, j, q, k}, P.Taste{habit, spare, price, walk})
     case Con{4, Con{i, Con{now, Con{seed, Con{b, Con{j, Con{q, Con{k, rest}}}}}}}}:
       act(state(rest), i, now, seed, G.Net{b, j, q, k})
     case _:

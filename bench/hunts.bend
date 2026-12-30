@@ -27,7 +27,7 @@ def fates(ms: List<&2, H.Mob>) -> String:
 
 def line(s: H.World) -> String:
   match s:
-    case H.World{t, _, _, H.Hero{_, _, _, _, _, _, _, _, _, _, hp, _}, _, _, +ms}:
+    case H.World{t, _, _, H.Hero{_, _, _, _, _, _, _, _, _, _, hp, _, _}, _, _, +ms}:
       " health " ++ U32.show(hp) ++ " gain " ++ U32.show(H.gain(ms)) ++ " time " ++ U32.show((t / 1000 : U32)) ++ fates(ms)
 
 def result(t: P.Table) -> String:

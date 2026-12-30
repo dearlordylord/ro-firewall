@@ -13,6 +13,7 @@ A simulation of the vertical Fire Wall technique from Ragnarok Online, with a Be
 - `src/scenes.bend`: scenes with real walls, spawns and stats, made by `tools/scenes.py` from an rAthena checkout.
 - `test/duel_match.bend`: `hunt.bend` against `duel.bend` on 16384 random fights. `test/strike.bend`: burnt, strikes, then flies back.
 - `viewer/live/`: the page above. `core.bend` answers requests and is compiled to WebAssembly (`build.sh`, needs Emscripten); `engine.js` splits the search over web workers; `scene.js` makes situations; `config.js` holds every choice: map, mob, crowd, ping, the agent's tastes (its habit for the vertical Fire Wall, the price of SP and of walking) and how hard it thinks.
+- `bench/wall.mjs FIRST COUNT [DIR]`: plays fights of the wall by number and adds them up: deaths, kills, casts per kill, walls that hit nobody. DIR is another copy of `viewer/live` to compare with.
 - `reference/`: the same rules in JavaScript, for comparing results.
 - `lab/blood-lag/`: an exhaustive search over lag patterns, in Blood.
 

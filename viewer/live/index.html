@@ -25,7 +25,7 @@ input{width:min(220px,40vw);height:28px;margin:0;accent-color:#ff7a2f}
 <header><h1>Маги против стингов</h1><span id="count">Готовлю агентов…</span><label id="sizebox">Сетка <input id="size" type="range" min="0" value="0" step="1"> <b id="sizeis"></b></label><button class="win">Победы <b id="win">0</b></button><button class="pass">Не связались <b id="pass">0</b></button><button class="loss">Погибли <b id="loss">0</b></button><span id="said" role="status">Нажми на бой, чтобы скопировать его код</span></header>
 <div id="stage"><canvas id="c"></canvas></div>
 <script type="module">
-import{Hunt,read,NEVER}from'./engine.js';
+import{Hunt,read,aim,castTime,verdict,NEVER}from'./engine.js';
 import{fight,code,parse,BUILD_FILES}from'./scene.js';
 import{NET}from'./config.js';
 const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),BLINK=1500;
@@ -49,7 +49,7 @@ class Board{
     if(this.last&&this.hunt.over){await new Promise(r=>setTimeout(r,200));continue}
     const h=!this.hunt.over?this.hunt:this.next??(this.next=await this.make());
     if(h.over||this.lead(h)>(h===this.hunt?9000:1e6+4000))await new Promise(r=>setTimeout(r,60));else await h.step()}}
-  result(){const e=read(this.hunt.state);return!e.h.hp?'loss':e.ms.every(m=>!m.hp)?'win':'pass'}
+  result(){return verdict(read(this.hunt.state))}
   play(dt){const h=this.hunt;if(!h||this.held)return;
     if(this.done){this.done+=dt;if(this.done>BLINK&&this.last){this.closed=true;boards[boards.indexOf(this)]=null;say()}else if(this.done>BLINK&&this.next){this.hunt=this.next;this.next=null;this.t=0;this.done=0}return}
     const last=h.frames.at(-1).t,edge=h.over?last:last-700;
@@ -71,7 +71,7 @@ const bar=(x,y,w,k,col)=>{g.fillStyle='#0c161c';g.fillRect(x-w/2-1,y-1,w+2,5);g.
 const turnTo=(ax,ay,bx,by)=>{const a=Math.round(Math.atan2(by-ay,bx-ax)/(Math.PI/4))*Math.PI/4;return[Math.round(Math.cos(a)),Math.round(Math.sin(a))]};
 const looks=(h,i)=>{const f=h.frames,L=h.looks??=[{me:[0,-1],ms:f[0].ms.map(()=>[0,-1])}];
   for(let k=L.length;k<=i;k++){const a=f[k-1],b=f[k],p=L[k-1],own=(q,o,old)=>{const x=q.x-o.x,y=q.y-o.y;return(x||y)&&Math.abs(x)<2&&Math.abs(y)<2&&q.hp===o.hp?[x,y]:old};
-    let me=own({...b.h,hp:0},{...a.h,hp:0},p.me);if(b.h.cast<NEVER){const x=b.h.tc&31,y=b.h.tc>>5;if(x!==b.h.x||y!==b.h.y)me=turnTo(b.h.x,b.h.y,x,y)}
+    let me=own({...b.h,hp:0},{...a.h,hp:0},p.me);if(b.h.cast<NEVER){const q=aim(b.h.tc),{x,y}=q.level?b.ms[q.k]:q;if(x!==b.h.x||y!==b.h.y)me=turnTo(b.h.x,b.h.y,x,y)}
     L.push({me,ms:b.ms.map((q,j)=>{if(!q.hp)return p.ms[j];if(q.awake&&q.due===NEVER&&Math.max(Math.abs(q.x-b.h.x),Math.abs(q.y-b.h.y))===1)return[b.h.x-q.x,b.h.y-q.y];return own(q,a.ms[j],p.ms[j])})})}
   const now=L[i],step=(get,old)=>{const s=get(f[i]);if(s.due>=NEVER)return old;let k=i+1;while(k<f.length&&f[k].t<s.due)k++;const n=f[k]&&get(f[k]);if(!n||f[k].t!==s.due)return old;const x=n.x-s.x,y=n.y-s.y;return(x||y)&&Math.abs(x)<2&&Math.abs(y)<2?[x,y]:old};
   return{me:step(q=>q.h,now.me),ms:now.ms.map((d,j)=>f[i].ms[j].hp?step(q=>q.ms[j],d):d)}};
@@ -94,19 +94,33 @@ const sting=(x,y,z,hurt,awake,d)=>{const[a,b]=d;shade(x,y+z*.32,z*.44);if(awake)
 const floor=(h,z)=>{if(h.floor?.z===z)return h.floor;const k=document.createElement('canvas');k.width=k.height=Math.ceil(32*z);const q=k.getContext('2d');q.fillStyle='#16232b';q.fillRect(0,0,k.width,k.height);
   for(let y=1;y<31;y++)for(let x=1;x<31;x++){if((h.rows[y]>>>x)&1)continue;q.fillStyle=(x+y)&1?'#5d7a80':'#648388';q.fillRect(x*z,(31-y)*z,z+.6,z+.6);if((h.rows[y+1]>>>x)&1){q.fillStyle='#33505b';q.fillRect(x*z,(31-y)*z,z+.6,z*.34)}}
   k.z=z;return h.floor=k};
+// The bolt that landed in the last moments, if any: which mob, how strong, how long ago.
+const SHOW=750;
+const landed=(f,i,t)=>{for(let k=i;k>0&&t-f[k].t<SHOW;k--){const a=f[k-1].h,b=f[k].h;if(a.cast<NEVER&&b.cast===NEVER&&b.sp<a.sp&&a.tc>=1024){const q=aim(a.tc);return{...q,age:t-f[k].t,was:f[k-1].ms[q.k],see:k-1}}}return null};
+// Fire Bolt: a streak a level, falling one after another on the mob.
+const bolts=(x,y,z,{level,age})=>{for(let n=0;n<level;n++){const p=(age-n*(SHOW-260)/level)/260;if(p<=0||p>=1)continue;const px=x+((n*7)%5-2)*z*.13,py=y-z*3.4*(1-p),h=z*1.1;
+  g.lineCap='round';for(const[w,col]of[[.26,'#ff5a1f'],[.13,'#ffe27a']]){g.strokeStyle=col;g.lineWidth=z*w;g.beginPath();g.moveTo(px,py-h);g.lineTo(px,py);g.stroke()}
+  if(p>.75){g.fillStyle='rgba(255,190,90,.75)';g.beginPath();g.arc(px,y,z*.5*(p-.5)*2,0,7);g.fill()}}g.lineCap='butt'};
+// The circle under the mob a bolt is being cast at.
+const target=(x,y,z,k)=>{g.strokeStyle='#ff8a4a';g.lineWidth=Math.max(1.5,z*.09);g.beginPath();g.ellipse(x,y+z*.32,z*(1.1-.35*k),z*(.55-.17*k),0,0,7);g.stroke()};
 const VIEW=17; // cells across the shorter side
 const paint=(b,x0,y0,W,H,dpr)=>{g.save();g.beginPath();g.rect(x0,y0,W,H);g.clip();g.fillStyle='#16232b';g.fillRect(x0,y0,W,H);const h=b.hunt;
-  if(h){const f=h.frames,t=b.t,i=at(f,t),s=f[i],z=Math.min(W,H)/VIEW,me=glide(f,i,t,q=>q.h),ms=s.ms.map((m,k)=>m.hp>0?glide(f,i,t,q=>q.ms[k],1):[m.x,m.y,0]),see=looks(h,i);
+  if(h){const f=h.frames,t=b.t,i=at(f,t),s=f[i],z=Math.min(W,H)/VIEW,me=glide(f,i,t,q=>q.h),ms=s.ms.map((m,k)=>m.hp>0?glide(f,i,t,q=>q.ms[k],1):[m.x,m.y,0]),see=looks(h,i),hit=landed(f,i,t+(b.done||0));
     // look at the mage and the nearest living sting together
     let near=null,best=99;s.ms.forEach((m,k)=>{if(m.hp>0){const d=Math.hypot(ms[k][0]-me[0],ms[k][1]-me[1]);if(d<best){best=d;near=ms[k]}}});
     const pull=near&&best<14?.5:0,tx=me[0]+(near?near[0]-me[0]:0)*pull,ty=me[1]+(near?near[1]-me[1]:0)*pull,lim=(p,L)=>L>=31*z?15.5:Math.min(31-L/2/z,Math.max(L/2/z,p));
     const cam=h.cam??=[tx,ty];cam[0]+=(tx-cam[0])*.06;cam[1]+=(ty-cam[1])*.06;const cx=lim(cam[0],W),cy=lim(cam[1],H),X=x=>x0+W/2+(x-cx)*z,Y=y=>y0+H/2-(y-cy)*z;
     const k=floor(h,Math.round(z*dpr*4)/4);g.drawImage(k,X(0)-z/2,Y(31)-z/2,32*z,32*z);
     for(const q of s.fs)if(q.until>t){g.fillStyle='rgba(50,22,8,.6)';g.fillRect(X(q.x)-z/2,Y(q.y)-z/2,z,z)}
-    const items=[[me[1],()=>{mage(X(me[0]),Y(me[1]),z,s.h.cast<NEVER?Math.max(.02,1-(s.h.cast-t)/650):0,see.me);bar(X(me[0]),Y(me[1])+z*.55,z*1.3,s.h.hp/6000,'#6fdc7a')}]];
+    const items=[[me[1],()=>{mage(X(me[0]),Y(me[1]),z,s.h.cast<NEVER?Math.max(.02,1-(s.h.cast-t)/castTime(s.h.tc)):0,see.me);bar(X(me[0]),Y(me[1])+z*.55,z*1.3,s.h.hp/6000,'#6fdc7a')}]];
     s.fs.forEach((q,j)=>{if(q.n>0&&q.until>t)items.push([q.y-.1,()=>flame(X(q.x),Y(q.y)+z*.42,z,q.n/12,t/90+j*2)])});
-    s.ms.forEach((m,j)=>items.push(m.hp>0?[ms[j][1],()=>{sting(X(ms[j][0]),Y(ms[j][1]),z,ms[j][2],m.awake,see.ms[j]);bar(X(ms[j][0]),Y(ms[j][1])-z*.95,z*1.1,m.hp/m.max,'#ff5b5b')}]:[99,()=>{g.fillStyle='rgba(20,14,10,.6)';g.beginPath();g.ellipse(X(m.x),Y(m.y),z*.45,z*.2,0,0,7);g.fill()}]));
+    s.ms.forEach((m,j)=>{
+      // Killed by a bolt: it stands until the bolts have come down, its health running out.
+      if(!m.hp&&hit&&hit.k===j&&hit.was.hp&&hit.age<SHOW-120){items.push([m.y,()=>{sting(X(m.x),Y(m.y),z,hit.age%160<80,1,looks(h,hit.see).ms[j]);bar(X(m.x),Y(m.y)-z*.95,z*1.1,hit.was.hp/m.max*(1-hit.age/(SHOW-120)),'#ff5b5b')}]);return}
+      items.push(m.hp>0?[ms[j][1],()=>{sting(X(ms[j][0]),Y(ms[j][1]),z,ms[j][2],m.awake,see.ms[j]);bar(X(ms[j][0]),Y(ms[j][1])-z*.95,z*1.1,m.hp/m.max,'#ff5b5b')}]:[99,()=>{g.fillStyle='rgba(20,14,10,.6)';g.beginPath();g.ellipse(X(m.x),Y(m.y),z*.45,z*.2,0,0,7);g.fill()}])});
+    if(s.h.cast<NEVER&&s.h.tc>=1024){const{k}=aim(s.h.tc);if(s.ms[k].hp>0)target(X(ms[k][0]),Y(ms[k][1]),z,Math.max(0,1-(s.h.cast-t)/castTime(s.h.tc)))}
     items.sort((a,q)=>q[0]-a[0]).forEach(q=>q[1]());
+    if(hit)bolts(X(ms[hit.k][0]),Y(ms[hit.k][1]),z,hit);
     if(b.done){const p=Math.min(1,b.done/BLINK),a=calm?.45:p*p,col=COLOR[b.end];g.fillStyle=`rgba(${col},${a*.75})`;g.fillRect(x0,y0,W,H);g.strokeStyle=`rgba(${col},${a})`;g.lineWidth=5;g.strokeRect(x0+2.5,y0+2.5,W-5,H-5)}}
   if(h&&(b.held||only)){const t=h.code;const q=Math.min(22,W/9.5);g.font='700 '+q+'px Rubik,sans-serif';g.textAlign='center';const w=Math.min(W,g.measureText(t).width+q);g.fillStyle='#0e171ce0';g.fillRect(x0+W/2-w/2,y0+H-q*2.1,w,q*1.7);g.fillStyle='#fff';g.fillText(t,x0+W/2,y0+H-q*.95)}
   g.restore()};
