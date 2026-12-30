@@ -21,7 +21,8 @@ Rules for the work:
 - [x] A fixed rule that can hunt one mob. On open ground it kills a Sting 16 times of 16 unhurt, a Cramp always but gets bitten, and always dies to a Gargoyle.
 - [x] Scenes with a real crowd: mostly one mob, then 2, 3, 4, seldom 6. Spawn density agrees: 1.0 to 1.3 mobs per screen.
 - [x] Spare Fire Walls: on the wall of fights about one in 20 never burns anything.
-- [ ] Dies in about 6 of 100 random situations, mostly to crowds, Gargoyles nearby, and the fast Matyr.
+- [ ] Dies in 7 to 9 of 100 random situations (389 hunts, 96 scenes, 11 maps), nearly always in the same ten scenes: groups of Marduks, pairs of Anolians, a Gargoyle nearby.
+- [ ] The habit for the vertical wall and against spare walls costs lives there: 9.3% deaths against 6.9% without, for 14% less SP. On Stings alone it costs nothing. It should give way in a crowd.
 - **Stop when** it clearly beats the rule on scenes with walls, or after two rounds of tuning.
 
 ## Next
