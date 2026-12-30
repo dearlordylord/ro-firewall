@@ -15,7 +15,7 @@ def load(rows: List<&2, U32>, a: Array<U32>, +y: U32) -> Array<U32>:
 def opening(hero: U32, ms: List<&2, H.Mob>, r: U32) -> H.World:
   +hero = hero
   +r = r
-  H.World{0, ((r * 37 : U32) % 100 : U32), (r % 100 : U32), H.Hero{H.cx(hero), H.cy(hero), 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800, 0},
+  H.World{0, ((r * 37 : U32) % 100 : U32), (r % 100 : U32), H.Hero{H.cx(hero), H.cy(hero), 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800, 0, 0},
     H.Mail{H.none(), 0, 1500, (hero + 1 : U32), 2300, (hero - 96 : U32)}, Nil{}, ms}
 
 type Sum is Data:

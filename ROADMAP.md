@@ -27,7 +27,7 @@ Rules for the work:
 ## Next
 - [x] Fire Bolt into the mobs while the wall holds them: that is what the wall is for. Levels 1, 3, 5, 7, 10.
 - [ ] Other casts: cold and lightning bolts for mobs that fire does not hurt, then Storm Gust.
-- [ ] DEX of the mage: cast times are the plain ones of the skill table for now.
+- [x] DEX of the mage, a setting.
 - [ ] Trains: pull several mobs into one line. Measure mobs hit per wall.
 - [ ] A second and third wall for a crowd. Placing the next one is walking and positioning too.
 - [ ] Do not wake neighbours: asleep mobs nearby stay asleep unless wanted.

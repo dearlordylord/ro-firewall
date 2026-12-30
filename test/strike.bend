@@ -7,7 +7,7 @@ import ./duel_match.bend as M
 # The mage stands at (16,16); the fire is on (17,18), one cell short of touching it.
 # Prints, per mob speed and clock phase, the first strike under fire: time, mob row, fire hits, mage health.
 def start(speed: U32, pf: U32) -> H.World:
-  H.World{0, pf, 0, H.Hero{16, 16, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800, 0}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0},
+  H.World{0, pf, 0, H.Hero{16, 16, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800, 0, 0}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0},
     [H.Flame{W.at(17, 18), 12, 60000}],
     [H.Mob{H.Breed{1, speed, 1, 1000, 100, 1000, 1, 1000, 1, 0}, 17, 24, 0, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 1, 1000}]}
 

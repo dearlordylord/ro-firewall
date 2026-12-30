@@ -21,7 +21,7 @@ type Got<-A: Data> is Data:
   Got{x: A, rest: List<&2, U32>}
 
 def nothing() -> H.World:
-  H.World{0, 0, 0, H.Hero{0, 0, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 0, 0, 0}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{}, Nil{}}
+  H.World{0, 0, 0, H.Hero{0, 0, 0, 0, 0, H.none(), 0, H.none(), 0, 0, 0, 0, 0, 0}, H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{}, Nil{}}
 
 def split(n: Nat, xs: List<&2, U32>, acc: List<&2, U32>) -> Got<List<&2, U32>>:
   match n xs:
@@ -63,8 +63,8 @@ def finish(f: Fires, t: U32, pf: U32, pa: U32, h: H.Hero, m: H.Mail) -> H.World:
 
 def world(xs: List<&2, U32>) -> H.World:
   match xs:
-    case Con{t, Con{pf, Con{pa, Con{x, Con{y, Con{lo, Con{hi, Con{len, Con{due, Con{step, Con{cast, Con{tc, Con{lock, Con{hp, Con{sp, Con{cool, Con{at1, Con{to1, Con{at2, Con{to2, Con{at3, Con{to3, Con{n, rest}}}}}}}}}}}}}}}}}}}}}}}:
-      finish(flames(U32.to_nat(n), rest, Nil{}), t, pf, pa, H.Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, cool}, H.Mail{at1, to1, at2, to2, at3, to3})
+    case Con{t, Con{pf, Con{pa, Con{x, Con{y, Con{lo, Con{hi, Con{len, Con{due, Con{step, Con{cast, Con{tc, Con{lock, Con{hp, Con{sp, Con{cool, Con{dex, Con{at1, Con{to1, Con{at2, Con{to2, Con{at3, Con{to3, Con{n, rest}}}}}}}}}}}}}}}}}}}}}}}}:
+      finish(flames(U32.to_nat(n), rest, Nil{}), t, pf, pa, H.Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, cool, dex}, H.Mail{at1, to1, at2, to2, at3, to3})
     case _:
       nothing()
 
@@ -101,8 +101,8 @@ def mobs_text(ms: List<&2, H.Mob>) -> String:
 
 def world_text(s: H.World) -> String:
   match s:
-    case H.World{t, pf, pa, H.Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, cool}, H.Mail{at1, to1, at2, to2, at3, to3}, +fs, +ms}:
-      nums([t, pf, pa, x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, cool, at1, to1, at2, to2, at3, to3]) ++ Nat.show(List.length(&2, H.Flame, fs)) ++ " " ++ flames_text(fs) ++ Nat.show(List.length(&2, H.Mob, ms)) ++ " " ++ mobs_text(ms)
+    case H.World{t, pf, pa, H.Hero{x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, cool, dex}, H.Mail{at1, to1, at2, to2, at3, to3}, +fs, +ms}:
+      nums([t, pf, pa, x, y, lo, hi, len, due, step, cast, tc, lock, hp, sp, cool, dex, at1, to1, at2, to2, at3, to3]) ++ Nat.show(List.length(&2, H.Flame, fs)) ++ " " ++ flames_text(fs) ++ Nat.show(List.length(&2, H.Mob, ms)) ++ " " ++ mobs_text(ms)
 
 # --- requests ---
 
@@ -212,7 +212,7 @@ def acted(t: P.Table) -> IO(Unit):
 def act(r: Read, +i: U32, now: U32, seed: U32, net: G.Net) -> IO(Unit):
   match r:
     case Read{+s, rows}:
-      acted(P.carry(P.move(i, P.here_of(s)), P.fresh(rows), s, now, i, net, seed, Nil{}))
+      acted(P.carry(P.move(i, P.here_of(s), P.wall_time(s)), P.fresh(rows), s, now, i, net, seed, Nil{}))
 
 def digits(x: Maybe<&2, U32>) -> U32:
   match x:

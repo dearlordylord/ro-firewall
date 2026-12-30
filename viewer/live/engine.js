@@ -1,21 +1,21 @@
 // The hunt, played ahead of the picture. The Bend core (core.mjs) does the rules and the thinking; this file
 // passes requests around, splits the search over the cores of the pool, and keeps the best moves.
-import{EFFORT,TASTE}from'./config.js';
+import{DEX,EFFORT,TASTE}from'./config.js';
 export const NEVER=4294967295;
 const mix=x=>{x=Math.imul(x,2654435761)>>>0;const y=Math.imul((x^(x>>>15))>>>0,2246822519)>>>0,z=Math.imul((y^(y>>>13))>>>0,3266489917)>>>0;return(z^(z>>>16))>>>0};
 const nums=s=>s.trim().split(/ +/).map(Number);
 
-export const MAGE=c=>[c&31,c>>5,0,0,0,NEVER,0,NEVER,0,0,6000,800,0];
+export const MAGE=c=>[c&31,c>>5,0,0,0,NEVER,0,NEVER,0,0,6000,800,0,DEX];
 export const mob=(kind,prize,x,y)=>[...kind.slice(0,9),prize,x,y,0,0,0,0,NEVER,0,NEVER,0,0,0,kind[5]];
 
-export const read=a=>{const h=a.slice(3,16);let i=22;const fs=[],ms=[];
+export const read=a=>{const h=a.slice(3,17);let i=23;const fs=[],ms=[];
   for(let n=a[i++];n>0;n--,i+=3)fs.push({x:a[i]&31,y:a[i]>>5,n:a[i+1],until:a[i+2]});
   for(let n=a[i++];n>0;n--,i+=23)ms.push({id:a[i],max:a[i+5],x:a[i+10],y:a[i+11],due:a[i+16],step:a[i+17],awake:a[i+21],hp:a[i+22]});
-  return{t:a[0],h:{x:h[0],y:h[1],len:h[4],due:h[5],step:h[6],cast:h[7],tc:h[8],hp:h[10],sp:h[11],cool:h[12]},mail:a.slice(16,22),fs,ms}};
+  return{t:a[0],h:{x:h[0],y:h[1],len:h[4],due:h[5],step:h[6],cast:h[7],tc:h[8],hp:h[10],sp:h[11],cool:h[12],dex:h[13]},mail:a.slice(17,23),fs,ms}};
 
 // What a cast is aimed at: a cell for a Fire Wall, or a Fire Bolt of a level at mob k.
 export const aim=tc=>tc>=1024?{k:tc&63,level:(tc-1024)>>6}:{x:tc&31,y:tc>>5};
-export const castTime=tc=>tc>=1024?aim(tc).level*700:650;
+export const castTime=({tc,dex})=>Math.floor((tc>=1024?aim(tc).level*700:650)*(150-dex)/150);
 // How a fight ended: the mage fell; something was killed; or the mage would not engage.
 export const verdict=s=>!s.h.hp?'loss':s.ms.some(m=>!m.hp)?'win':'pass';
 

@@ -35,7 +35,7 @@ def mobs(ms: List<&2, H.Mob>) -> String:
 
 def frame(s: H.World) -> String:
   match s:
-    case H.World{t, _, _, H.Hero{x, y, _, _, len, due, step, cast, tc, _, hp, sp, cool}, _, fs, ms}:
+    case H.World{t, _, _, H.Hero{x, y, _, _, len, due, step, cast, tc, _, hp, sp, cool, dex}, _, fs, ms}:
       "[" ++ num(t) ++ num(x) ++ num(y) ++ num(len) ++ num(due) ++ num(step) ++ num(cast) ++ num(tc) ++ num(hp) ++ "[" ++ flames(fs) ++ "],[" ++ mobs(ms) ++ "]],\n"
 
 def shot(p: P.Post) -> String:

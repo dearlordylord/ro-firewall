@@ -112,13 +112,13 @@ const paint=(b,x0,y0,W,H,dpr)=>{g.save();g.beginPath();g.rect(x0,y0,W,H);g.clip(
     const cam=h.cam??=[tx,ty];cam[0]+=(tx-cam[0])*.06;cam[1]+=(ty-cam[1])*.06;const cx=lim(cam[0],W),cy=lim(cam[1],H),X=x=>x0+W/2+(x-cx)*z,Y=y=>y0+H/2-(y-cy)*z;
     const k=floor(h,Math.round(z*dpr*4)/4);g.drawImage(k,X(0)-z/2,Y(31)-z/2,32*z,32*z);
     for(const q of s.fs)if(q.until>t){g.fillStyle='rgba(50,22,8,.6)';g.fillRect(X(q.x)-z/2,Y(q.y)-z/2,z,z)}
-    const items=[[me[1],()=>{mage(X(me[0]),Y(me[1]),z,s.h.cast<NEVER?Math.max(.02,1-(s.h.cast-t)/castTime(s.h.tc)):0,see.me);bar(X(me[0]),Y(me[1])+z*.55,z*1.3,s.h.hp/6000,'#6fdc7a')}]];
+    const items=[[me[1],()=>{mage(X(me[0]),Y(me[1]),z,s.h.cast<NEVER?Math.max(.02,1-(s.h.cast-t)/castTime(s.h)):0,see.me);bar(X(me[0]),Y(me[1])+z*.55,z*1.3,s.h.hp/6000,'#6fdc7a')}]];
     s.fs.forEach((q,j)=>{if(q.n>0&&q.until>t)items.push([q.y-.1,()=>flame(X(q.x),Y(q.y)+z*.42,z,q.n/12,t/90+j*2)])});
     s.ms.forEach((m,j)=>{
       // Killed by a bolt: it stands until the bolts have come down, its health running out.
       if(!m.hp&&hit&&hit.k===j&&hit.was.hp&&hit.age<SHOW-120){items.push([m.y,()=>{sting(X(m.x),Y(m.y),z,hit.age%160<80,1,looks(h,hit.see).ms[j]);bar(X(m.x),Y(m.y)-z*.95,z*1.1,hit.was.hp/m.max*(1-hit.age/(SHOW-120)),'#ff5b5b')}]);return}
       items.push(m.hp>0?[ms[j][1],()=>{sting(X(ms[j][0]),Y(ms[j][1]),z,ms[j][2],m.awake,see.ms[j]);bar(X(ms[j][0]),Y(ms[j][1])-z*.95,z*1.1,m.hp/m.max,'#ff5b5b')}]:[99,()=>{g.fillStyle='rgba(20,14,10,.6)';g.beginPath();g.ellipse(X(m.x),Y(m.y),z*.45,z*.2,0,0,7);g.fill()}])});
-    if(s.h.cast<NEVER&&s.h.tc>=1024){const{k}=aim(s.h.tc);if(s.ms[k].hp>0)target(X(ms[k][0]),Y(ms[k][1]),z,Math.max(0,1-(s.h.cast-t)/castTime(s.h.tc)))}
+    if(s.h.cast<NEVER&&s.h.tc>=1024){const{k}=aim(s.h.tc);if(s.ms[k].hp>0)target(X(ms[k][0]),Y(ms[k][1]),z,Math.max(0,1-(s.h.cast-t)/castTime(s.h)))}
     items.sort((a,q)=>q[0]-a[0]).forEach(q=>q[1]());
     if(hit)bolts(X(ms[hit.k][0]),Y(ms[hit.k][1]),z,hit);
     if(b.done){const p=Math.min(1,b.done/BLINK),a=calm?.45:p*p,col=COLOR[b.end];g.fillStyle=`rgba(${col},${a*.75})`;g.fillRect(x0,y0,W,H);g.strokeStyle=`rgba(${col},${a})`;g.lineWidth=5;g.strokeRect(x0+2.5,y0+2.5,W-5,H-5)}}

@@ -4,6 +4,8 @@
 export const MAP='gl_sew03',MOB=1207; // the sewer F3, Sting
 // [how many mobs, how often]
 export const CROWD=[[1,48],[2,26],[3,13],[4,8],[6,5]];
+// The mage's DEX, 0 to 149: every cast takes (150 - DEX) / 150 of its full time, 650 ms for Fire Wall, 700 a level for bolts.
+export const DEX=50;
 // One-way delay in ms: at least, up to so much more, and in how many cases of 100 a spike of how much.
 export const NET=[60,80,5,300];
 
