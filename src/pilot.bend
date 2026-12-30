@@ -785,9 +785,13 @@ def hunt(fuel: Nat, t: Table, +who: U32, +rows: List<&2, U32>, +now: U32, view: 
       +seen = U32.max(view, (now - U32.min(now, G.delay(net, r)) : U32))
       hunt(f, look(H.until(a, s, seen), who, rows, now, net, taste, (r + 5 : U32), next, posts), who, rows, (now + 50 : U32), seen, net, taste, seed)
 
+# DEX of the mage in recorded hunts and batches; the page has its own setting.
+def usual_dex() -> U32:
+  50
+
 def opening(+hero: U32, ms: List<&2, H.Mob>, seed: U32) -> H.World:
   +r = G.mix(seed)
-  H.World{0, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32), H.Hero{H.cx(hero), H.cy(hero), 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800, 0, 0},
+  H.World{0, (r % 100 : U32), ((r >> 8n : U32) % 100 : U32), H.Hero{H.cx(hero), H.cy(hero), 0, 0, 0, H.none(), 0, H.none(), 0, 0, 6000, 800, 0, usual_dex()},
     H.Mail{H.none(), 0, H.none(), 0, H.none(), 0}, Nil{}, ms}
 
 # steps: length of the hunt in 50 ms steps.
