@@ -66,26 +66,46 @@ const glide=(f,i,x,get,mob)=>{const s=get(f[i]);let px=s.x,py=s.y;
 const flame=(x,y,z,k,p)=>{const h=z*(.5+.7*k)*(1+.08*Math.sin(p));for(const[a,b,col]of[[1,1,'#ff5a1f'],[.68,.7,'#ff9d2e'],[.36,.42,'#ffe27a']]){g.fillStyle=col;const w=z*.42*a,H=h*b;g.beginPath();g.moveTo(x-w,y);g.bezierCurveTo(x-w*1.1,y-H*.5,x-w*.2,y-H*.55,x+Math.sin(p*1.3)*z*.06,y-H);g.bezierCurveTo(x+w*.3,y-H*.55,x+w*1.1,y-H*.5,x+w,y);g.fill()}};
 const shade=(x,y,r)=>{g.fillStyle='rgba(8,18,24,.45)';g.beginPath();g.ellipse(x,y,r,r*.42,0,0,7);g.fill()};
 const bar=(x,y,w,k,col)=>{g.fillStyle='#0c161c';g.fillRect(x-w/2-1,y-1,w+2,5);g.fillStyle=col;g.fillRect(x-w/2,y,w*k,3)};
-const mage=(x,y,z,cast)=>{shade(x,y+z*.32,z*.4);if(cast>0){g.strokeStyle='#ffd35c';g.lineWidth=Math.max(2,z*.12);g.beginPath();g.arc(x,y+z*.1,z*.85,-1.57,-1.57+6.283*cast);g.stroke()}
-  g.fillStyle='#e9edf7';g.beginPath();g.moveTo(x-z*.36,y+z*.36);g.quadraticCurveTo(x,y-z*.6,x+z*.36,y+z*.36);g.fill();g.fillStyle='#f3cfa7';g.beginPath();g.arc(x,y-z*.22,z*.19,0,7);g.fill();g.fillStyle='#3558c8';g.beginPath();g.moveTo(x-z*.38,y-z*.28);g.lineTo(x+z*.1,y-z*.95);g.lineTo(x+z*.38,y-z*.28);g.fill()};
-const sting=(x,y,z,hurt,awake)=>{shade(x,y+z*.32,z*.44);g.globalAlpha=awake?1:.7;g.fillStyle=hurt?'#fff':'#c79752';g.beginPath();g.moveTo(x-z*.42,y+z*.34);g.bezierCurveTo(x-z*.5,y-z*.6,x+z*.5,y-z*.6,x+z*.42,y+z*.34);for(const q of[-.24,-.08,.08,.24])g.rect(x+q*z-z*.06,y-z*.72,z*.12,z*.5);g.fill();
-  g.fillStyle='#14100c';for(const q of[-.14,.14]){g.beginPath();g.arc(x+q*z,y-z*.04,z*.08,0,7);g.fill()}g.globalAlpha=1};
+// Where an actor looks, as a step [dx, dy] with y up: along the step under way, else as after its last own step.
+// Being thrown back by fire does not turn a sting; standing next to the mage it looks at the mage.
+const turnTo=(ax,ay,bx,by)=>{const a=Math.round(Math.atan2(by-ay,bx-ax)/(Math.PI/4))*Math.PI/4;return[Math.round(Math.cos(a)),Math.round(Math.sin(a))]};
+const looks=(h,i)=>{const f=h.frames,L=h.looks??=[{me:[0,-1],ms:f[0].ms.map(()=>[0,-1])}];
+  for(let k=L.length;k<=i;k++){const a=f[k-1],b=f[k],p=L[k-1],own=(q,o,old)=>{const x=q.x-o.x,y=q.y-o.y;return(x||y)&&Math.abs(x)<2&&Math.abs(y)<2&&q.hp===o.hp?[x,y]:old};
+    let me=own({...b.h,hp:0},{...a.h,hp:0},p.me);if(b.h.cast<NEVER){const x=b.h.tc&31,y=b.h.tc>>5;if(x!==b.h.x||y!==b.h.y)me=turnTo(b.h.x,b.h.y,x,y)}
+    L.push({me,ms:b.ms.map((q,j)=>{if(!q.hp)return p.ms[j];if(q.awake&&q.due===NEVER&&Math.max(Math.abs(q.x-b.h.x),Math.abs(q.y-b.h.y))===1)return[b.h.x-q.x,b.h.y-q.y];return own(q,a.ms[j],p.ms[j])})})}
+  const now=L[i],step=(get,old)=>{const s=get(f[i]);if(s.due>=NEVER)return old;let k=i+1;while(k<f.length&&f[k].t<s.due)k++;const n=f[k]&&get(f[k]);if(!n||f[k].t!==s.due)return old;const x=n.x-s.x,y=n.y-s.y;return(x||y)&&Math.abs(x)<2&&Math.abs(y)<2?[x,y]:old};
+  return{me:step(q=>q.h,now.me),ms:now.ms.map((d,j)=>f[i].ms[j].hp?step(q=>q.ms[j],d):d)}};
+// A pointer on the floor in front of the feet, readable at any size.
+const pointer=(x,y,z,[a,b],col)=>{const n=Math.hypot(a,b),u=a/n,v=-b/n,cy=y+z*.22,q=z*.62,w=z*.3,e=z*1.02;g.fillStyle=col;g.beginPath();g.moveTo(x+u*e,cy+v*e);g.lineTo(x+u*q-v*w,cy+v*q+u*w);g.lineTo(x+u*q+v*w,cy+v*q-u*w);g.fill()};
+// The mage: seen from behind when it looks north, the face and the staff go where it looks, the tip of the hat hangs back.
+const mage=(x,y,z,cast,d)=>{shade(x,y+z*.32,z*.4);pointer(x,y,z,d,'#9fd8ff');if(cast>0){g.strokeStyle='#ffd35c';g.lineWidth=Math.max(2,z*.12);g.beginPath();g.arc(x,y+z*.1,z*.85,-1.57,-1.57+6.283*cast);g.stroke()}
+  const[a,b]=d,staff=()=>{const sx=x+(a||(b>0?1:-1))*z*.36;g.strokeStyle='#7a5230';g.lineWidth=Math.max(1,z*.09);g.beginPath();g.moveTo(sx,y+z*.34);g.lineTo(sx+a*z*.06,y-z*.45);g.stroke();g.fillStyle='#ffb347';g.beginPath();g.arc(sx+a*z*.06,y-z*.5,z*.1,0,7);g.fill()};
+  if(b>0)staff();g.fillStyle='#e9edf7';g.beginPath();g.moveTo(x-z*.36,y+z*.36);g.quadraticCurveTo(x,y-z*.6,x+z*.36,y+z*.36);g.fill();
+  if(b>0){g.fillStyle='#3558c8';g.beginPath();g.moveTo(x-z*.25,y+z*.3);g.quadraticCurveTo(x,y-z*.55,x+z*.25,y+z*.3);g.fill()}
+  g.fillStyle=b>0?'#8a5a34':'#f3cfa7';g.beginPath();g.arc(x+a*z*.07,y-z*.2,z*.2,0,7);g.fill();
+  if(b<=0){g.fillStyle='#1b1b22';for(const q of a?[a*.16,a*.02]:[-.08,.08]){g.beginPath();g.arc(x+q*z+a*z*.03,y-z*.17,z*.04,0,7);g.fill()}}
+  g.fillStyle='#3558c8';g.beginPath();g.moveTo(x-z*.4+a*z*.06,y-z*.28);g.lineTo(x-a*z*.3+(a?0:z*.08),y-z*.95);g.lineTo(x+z*.4+a*z*.06,y-z*.28);g.fill();if(b<=0)staff()};
+// The sting, a hand out of the ground: the palm with the eyes is its front, the nails show from behind.
+const sting=(x,y,z,hurt,awake,d)=>{const[a,b]=d;shade(x,y+z*.32,z*.44);if(awake)pointer(x,y,z,d,'#ffc46b');g.globalAlpha=awake?1:.7;const skin=hurt?'#fff':b>0?'#a87a3c':'#c79752';g.fillStyle=skin;
+  g.beginPath();g.moveTo(x-z*.42,y+z*.34);g.bezierCurveTo(x-z*.5+a*z*.1,y-z*.6,x+z*.5+a*z*.1,y-z*.6,x+z*.42,y+z*.34);g.fill();
+  const s=a?.6:1;for(const q of[-.24,-.08,.08,.24]){const fx=x+q*s*z+a*z*.1,h=z*(.5-Math.abs(q)*.3);g.fillStyle=skin;g.beginPath();g.moveTo(fx-z*.065,y-z*.2);g.lineTo(fx-z*.06+a*z*.14,y-z*.22-h);g.lineTo(fx+z*.06+a*z*.14,y-z*.22-h);g.lineTo(fx+z*.065,y-z*.2);g.fill();if(b>0&&!hurt){g.fillStyle='#f1d9a8';g.fillRect(fx-z*.045+a*z*.13,y-z*.22-h,z*.09,z*.1)}}
+  if(b<=0){g.fillStyle='#14100c';for(const q of a?[a*.26,a*.06]:[-.14,.14]){g.beginPath();g.arc(x+q*z,y-z*.04,z*.08,0,7);g.fill()}}g.globalAlpha=1};
 // The floor is drawn once per fight and size.
 const floor=(h,z)=>{if(h.floor?.z===z)return h.floor;const k=document.createElement('canvas');k.width=k.height=Math.ceil(32*z);const q=k.getContext('2d');q.fillStyle='#16232b';q.fillRect(0,0,k.width,k.height);
   for(let y=1;y<31;y++)for(let x=1;x<31;x++){if((h.rows[y]>>>x)&1)continue;q.fillStyle=(x+y)&1?'#5d7a80':'#648388';q.fillRect(x*z,(31-y)*z,z+.6,z+.6);if((h.rows[y+1]>>>x)&1){q.fillStyle='#33505b';q.fillRect(x*z,(31-y)*z,z+.6,z*.34)}}
   k.z=z;return h.floor=k};
 const VIEW=17; // cells across the shorter side
 const paint=(b,x0,y0,W,H,dpr)=>{g.save();g.beginPath();g.rect(x0,y0,W,H);g.clip();g.fillStyle='#16232b';g.fillRect(x0,y0,W,H);const h=b.hunt;
-  if(h){const f=h.frames,t=b.t,i=at(f,t),s=f[i],z=Math.min(W,H)/VIEW,me=glide(f,i,t,q=>q.h),ms=s.ms.map((m,k)=>m.hp>0?glide(f,i,t,q=>q.ms[k],1):[m.x,m.y,0]);
+  if(h){const f=h.frames,t=b.t,i=at(f,t),s=f[i],z=Math.min(W,H)/VIEW,me=glide(f,i,t,q=>q.h),ms=s.ms.map((m,k)=>m.hp>0?glide(f,i,t,q=>q.ms[k],1):[m.x,m.y,0]),see=looks(h,i);
     // look at the mage and the nearest living sting together
     let near=null,best=99;s.ms.forEach((m,k)=>{if(m.hp>0){const d=Math.hypot(ms[k][0]-me[0],ms[k][1]-me[1]);if(d<best){best=d;near=ms[k]}}});
     const pull=near&&best<14?.5:0,tx=me[0]+(near?near[0]-me[0]:0)*pull,ty=me[1]+(near?near[1]-me[1]:0)*pull,lim=(p,L)=>L>=31*z?15.5:Math.min(31-L/2/z,Math.max(L/2/z,p));
     const cam=h.cam??=[tx,ty];cam[0]+=(tx-cam[0])*.06;cam[1]+=(ty-cam[1])*.06;const cx=lim(cam[0],W),cy=lim(cam[1],H),X=x=>x0+W/2+(x-cx)*z,Y=y=>y0+H/2-(y-cy)*z;
     const k=floor(h,Math.round(z*dpr*4)/4);g.drawImage(k,X(0)-z/2,Y(31)-z/2,32*z,32*z);
     for(const q of s.fs)if(q.until>t){g.fillStyle='rgba(50,22,8,.6)';g.fillRect(X(q.x)-z/2,Y(q.y)-z/2,z,z)}
-    const items=[[me[1],()=>{mage(X(me[0]),Y(me[1]),z,s.h.cast<NEVER?Math.max(.02,1-(s.h.cast-t)/650):0);bar(X(me[0]),Y(me[1])+z*.55,z*1.3,s.h.hp/6000,'#6fdc7a')}]];
+    const items=[[me[1],()=>{mage(X(me[0]),Y(me[1]),z,s.h.cast<NEVER?Math.max(.02,1-(s.h.cast-t)/650):0,see.me);bar(X(me[0]),Y(me[1])+z*.55,z*1.3,s.h.hp/6000,'#6fdc7a')}]];
     s.fs.forEach((q,j)=>{if(q.n>0&&q.until>t)items.push([q.y-.1,()=>flame(X(q.x),Y(q.y)+z*.42,z,q.n/12,t/90+j*2)])});
-    s.ms.forEach((m,j)=>items.push(m.hp>0?[ms[j][1],()=>{sting(X(ms[j][0]),Y(ms[j][1]),z,ms[j][2],m.awake);bar(X(ms[j][0]),Y(ms[j][1])-z*.95,z*1.1,m.hp/m.max,'#ff5b5b')}]:[99,()=>{g.fillStyle='rgba(20,14,10,.6)';g.beginPath();g.ellipse(X(m.x),Y(m.y),z*.45,z*.2,0,0,7);g.fill()}]));
+    s.ms.forEach((m,j)=>items.push(m.hp>0?[ms[j][1],()=>{sting(X(ms[j][0]),Y(ms[j][1]),z,ms[j][2],m.awake,see.ms[j]);bar(X(ms[j][0]),Y(ms[j][1])-z*.95,z*1.1,m.hp/m.max,'#ff5b5b')}]:[99,()=>{g.fillStyle='rgba(20,14,10,.6)';g.beginPath();g.ellipse(X(m.x),Y(m.y),z*.45,z*.2,0,0,7);g.fill()}]));
     items.sort((a,q)=>q[0]-a[0]).forEach(q=>q[1]());
     if(b.done){const p=Math.min(1,b.done/BLINK),a=calm?.45:p*p,col=COLOR[b.end];g.fillStyle=`rgba(${col},${a*.75})`;g.fillRect(x0,y0,W,H);g.strokeStyle=`rgba(${col},${a})`;g.lineWidth=5;g.strokeRect(x0+2.5,y0+2.5,W-5,H-5)}}
   if(h&&(b.held||only)){const t=h.code;const q=Math.min(22,W/9.5);g.font='700 '+q+'px Rubik,sans-serif';g.textAlign='center';const w=Math.min(W,g.measureText(t).width+q);g.fillStyle='#0e171ce0';g.fillRect(x0+W/2-w/2,y0+H-q*2.1,w,q*1.7);g.fillStyle='#fff';g.fillText(t,x0+W/2,y0+H-q*.95)}
